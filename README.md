@@ -235,6 +235,9 @@ Load test (single Node process, laptop-class container, 50 connections, 0 errors
 
 ## Team
 
+- **Yernazar Altynbekov** ([@Yernazar-KBTU](https://github.com/Yernazar-KBTU)): Project Lead
+- **Kamila Balabatyr** ([@kamilabalabatyr](https://github.com/kamilabalabatyr)): Co-founder
+
 Basics of Information Systems, Fall 2026. Balabatyr Kamila, Ussenbayeva Alua, Aitakhyn Inzhu, Askarova Akbota, Altynbekov Yernazar, Nurzhanov Amirkhan.
 
 MIT License.
