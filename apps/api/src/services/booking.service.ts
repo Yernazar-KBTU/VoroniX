@@ -14,6 +14,7 @@ import * as catalog from "../repositories/catalog.repo.js";
 import * as convs from "../repositories/conversations.repo.js";
 import * as pays from "../repositories/payments.repo.js";
 import { getSettings } from "../repositories/settings.repo.js";
+import { askForReview } from "./review.service.js";
 
 export interface SlotSearch extends FreeSlotsResult {
   nearest_available?: { date: string; weekday: string; slots: FreeSlotsResult["slots"] };
@@ -100,6 +101,7 @@ export async function updateBooking(id: string, input: BookingInput & { status: 
     return row!;
   }, db);
   bus.changed("appointments", "conversations");
+  if (input.status === "Completed") await askForReview(id);
   return updated;
 }
 
@@ -111,6 +113,7 @@ export async function changeStatus(id: string, status: ApptStatus, db = pool): P
     return row;
   }, db);
   bus.changed("appointments", "conversations");
+  if (status === "Completed") await askForReview(id);
   return a;
 }
 
