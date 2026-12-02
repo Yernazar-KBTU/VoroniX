@@ -63,10 +63,14 @@ const T = {
   hours: (f: string, t: string): Say => ({ ru: `Работаем каждый день с ${f} до ${t}.`, kk: `Күн сайын ${f}-ден ${t}-ге дейін жұмыс істейміз.`, en: `We're open every day from ${f} to ${t}.` }),
   thanks: { ru: "Пожалуйста! Будем рады вас видеть.", kk: "Оқасы жоқ! Сізді күтеміз.", en: "You're welcome! See you soon." },
   complaint: { ru: "Мне очень жаль, что так вышло. Ваше сообщение передано менеджеру, он свяжется с вами в ближайшее время.", kk: "Осындай жағдай болғанына өте өкінемін. Хабарыңыз менеджерге жіберілді, ол жақын арада хабарласады.", en: "I'm really sorry about this. Your message is with our manager, who will contact you shortly." },
+  paidClaim: { ru: "Спасибо! Оплату подтверждает администратор: он сверит поступление и сразу напишет вам. Если у услуги нет предоплаты, платить нужно после визита.", kk: "Рахмет! Төлемді әкімші растайды: түсімді тексеріп, сізге бірден жазады. Қызметке алдын ала төлем болмаса, төлемді визиттен кейін жасайсыз.", en: "Thank you! The administrator confirms the payment: they will check it and write to you right away. If the service has no prepayment, you pay after the visit." },
   ok: { ru: "Хорошо!", kk: "Жақсы!", en: "Great!" },
   unknown: { ru: "Не совсем понял ваше сообщение. Я могу записать вас, подсказать цены, адрес и часы работы. Если у вас другой вопрос, я передал его администратору.", kk: "Хабарламаңызды толық түсінбедім. Жазып қоя аламын, бағасын, мекенжайын және жұмыс уақытын айта аламын. Басқа сұрағыңыз болса, әкімшіге жібердім.", en: "I didn't quite understand your message. I can book you in and tell you prices, the address and opening hours. If you have another question, I've passed it to the manager." },
   handoffUnclear: { ru: "С этим вопросом я пока не могу помочь. Передал диалог администратору, он ответит вам лично.", kk: "Бұл сұрақ бойынша әзірге көмектесе алмаймын. Диалогты әкімшіге бердім, ол сізге жеке жауап береді.", en: "I can't help with this one yet. I've passed the chat to the manager, who will answer you personally." },
 };
+
+/** The client says they have paid. Not a proof: only the payment system or the administrator confirms it. */
+const PAID = /(?<!не\s)(оплатил|оплатила|оплачено|оплата прошла|перевёл|перевел|перевела|скинул оплату|кинул оплату|внёс предоплату|внес предоплату|төледім|төлеп қойдым)|\b(i paid|payment sent)\b/i;
 
 const chan = (m: ClientMemory) => (m.channel === "crm" ? {} : { channel: m.channel });
 
@@ -131,6 +135,10 @@ export function respond(ctx: AgentContext, client: ClientMemory, text: string, a
       say(T.noBooking);
       out.actions.push({ type: "answer", text: "No upcoming booking to cancel" });
     }
+    d.stage = "idle";
+  } else if (PAID.test(text)) {
+    say(T.paidClaim);
+    out.actions.push({ type: "handoff", text: "The client says the payment is made: the administrator checks it" });
     d.stage = "idle";
   } else if (labels.has("complaint")) {
     say(T.complaint);
