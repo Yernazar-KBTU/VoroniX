@@ -213,6 +213,7 @@ The code of each app lives in its own `src/` folder, because the project is an n
 | [docs/team.md](docs/team.md) · [docs/scrum.md](docs/scrum.md) | Who owns which part, how we worked |
 | [AI_USAGE.md](AI_USAGE.md) | Which AI tools we used and how we checked them |
 | [seed/README.md](seed/README.md) | Demo data and demo logins |
+| [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | How to contribute, how to report a security problem, how we treat each other |
 
 ## License
 
