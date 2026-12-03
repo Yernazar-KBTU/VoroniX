@@ -195,10 +195,10 @@ export function localize(root = document) {
   document.documentElement.lang = getLanguage();
 }
 
-export function languageControl() {
+export function languageControl(fullNames = false) {
   const current = getLanguage();
   const label = current === "ru" ? "Язык" : current === "kk" ? "Тіл" : "Language";
-  const names = { en: "EN", ru: "RU", kk: "KZ" };
+  const names = fullNames ? { en: "English", ru: "Русский", kk: "Қазақша" } : { en: "EN", ru: "RU", kk: "KZ" };
   return `<label class="language-control" aria-label="${label}"><span class="language-label">${label}</span><select data-language aria-label="${label}">${LANGUAGES.map((code) => `<option value="${code}" ${code === current ? "selected" : ""}>${names[code]}</option>`).join("")}</select></label>`;
 }
 

@@ -9,8 +9,6 @@ import { logoMark } from "./logo.js";
 import { esc } from "./util.js";
 import { initLanguageControl, languageControl, localize, t } from "./i18n.js";
 
-const CURRENCIES = ["USD", "EUR", "GBP", "CAD", "AUD", "NZD", "SGD", "HKD", "JPY", "KRW", "CNY", "TWD", "INR", "IDR", "THB", "PHP", "VND", "MYR", "AED", "KZT"];
-const TYPES = ["Barbershop", "Beauty salon", "Nail studio", "Spa and massage", "Clinic or dental office", "Fitness or yoga studio", "Tutoring or classes", "Other appointment business"];
 const ERRORS = {
   google_failed: "Google sign-in did not finish. Please try again.",
   google_cancelled: "Google sign-in was cancelled.",
@@ -33,20 +31,11 @@ function guessCurrency(tz) {
   const hit = Object.keys(map).find((k) => tz.startsWith(k));
   return hit ? map[hit] : "USD";
 }
-function allTimezones(current) {
-  let list = [];
-  try {
-    list = Intl.supportedValuesOf("timeZone");
-  } catch {
-    /* older browser */
-  }
-  if (!list.includes(current)) list.unshift(current);
-  return list;
-}
+const GLOBE = `<svg class="auth-globe" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.8 3.8 5.8 3.8 9s-1.3 6.2-3.8 9c-2.5-2.8-3.8-5.8-3.8-9S9.5 5.8 12 3z"/></svg>`;
 
 // Left side of the screen: the white VoroniX mark, the name and one line.
 const BRAND = `<section class="auth-brand">
-  <div class="auth-wordmark">${logoMark(60)}<span>VoroniX</span></div>
+  <div class="auth-wordmark">${logoMark(62)}<span>VoroniX</span></div>
   <p>Your business, in flow.</p>
 </section>`;
 
@@ -58,42 +47,31 @@ function googleBlock(cfg) {
   return `<div class="auth-or"><span>or</span></div><button type="button" class="auth-google" data-google>${GOOGLE_G}<span>Continue with Google</span></button>`;
 }
 
-const pwField = (id, label, auto, hint) => `<div class="auth-f"><label for="${id}">${label}</label><div class="auth-pw"><input id="${id}" type="password" autocomplete="${auto}" ${auto === "new-password" ? 'minlength="8"' : ""} required><button type="button" data-pw>Show</button></div>${hint ? `<div class="auth-meter"><i id="a_meter"></i></div><span class="auth-hint" id="a_pwhint">At least 8 characters.</span>` : ""}</div>`;
+const pwField = (id, label, auto) => `<div class="auth-f"><label for="${id}">${label}</label><div class="auth-pw"><input id="${id}" type="password" autocomplete="${auto}" placeholder="${auto === "new-password" ? "At least 8 characters" : "Your password"}" ${auto === "new-password" ? 'minlength="8"' : ""} required></div></div>`;
 
 const FORMS = {
   login: (cfg) => `<form class="auth-card" id="authForm" data-mode="login" novalidate>
-  <h2>Welcome back</h2>
-  <p class="sub">Sign in to your VoroniX workspace.</p>
+  <h2>Sign in</h2>
+  <p class="sub">Welcome back. Sign in to your workspace.</p>
   <div class="auth-err" id="authErr" role="alert"></div>
-  <div class="auth-f"><label for="a_email">Work email</label><input id="a_email" type="email" autocomplete="email" placeholder="you@yourbusiness.com" required autofocus></div>
-  ${pwField("a_pw", "Password", "current-password")}
-  <div class="auth-row"><label><input type="checkbox" id="a_remember" checked> Keep me signed in</label><a data-mode="forgot" href="#forgot">Forgot password?</a></div>
+  <div class="auth-f"><label for="a_email">Work email</label><input id="a_email" type="email" autocomplete="email" placeholder="name@company.com" required autofocus></div>
+  ${pwField("a_pw", `<span class="auth-lab">Password<a data-mode="forgot" href="#forgot">Forgot password?</a></span>`, "current-password")}
   <button class="auth-go" type="submit">Sign in</button>
   ${googleBlock(cfg)}
   <p class="auth-switch">New to VoroniX? <a data-mode="register" href="#signup">Create an account</a></p>
 </form>`,
 
-  register: (cfg) => {
-    const tz = guessTimezone();
-    const cur = guessCurrency(tz);
-    return `<form class="auth-card" id="authForm" data-mode="register" novalidate>
-  <h2>Create your workspace</h2>
-  <p class="sub">Set up your business in under a minute.</p>
+  register: (cfg) => `<form class="auth-card" id="authForm" data-mode="register" novalidate>
+  <h2>Create your account</h2>
+  <p class="sub">Set up your workspace in a few minutes.</p>
   <div class="auth-err" id="authErr" role="alert"></div>
-  <div class="auth-f"><label for="a_biz">Business name</label><input id="a_biz" autocomplete="organization" placeholder="e.g. Glow Nails" maxlength="80" required autofocus></div>
-  <div class="auth-f"><label for="a_type">Type of business</label><select id="a_type">${TYPES.map((t) => `<option>${esc(t)}</option>`).join("")}</select></div>
-  <div class="auth-f"><label for="a_name">Your name</label><input id="a_name" autocomplete="name" maxlength="80" required></div>
-  <div class="auth-f"><label for="a_email">Work email</label><input id="a_email" type="email" autocomplete="email" placeholder="you@yourbusiness.com" required></div>
-  ${pwField("a_pw", "Password", "new-password", true)}
-  <div class="auth-2">
-    <div class="auth-f"><label for="a_tz">Time zone</label><select id="a_tz">${allTimezones(tz).map((z) => `<option ${z === tz ? "selected" : ""}>${esc(z)}</option>`).join("")}</select></div>
-    <div class="auth-f"><label for="a_cur">Currency</label><select id="a_cur">${CURRENCIES.map((c) => `<option ${c === cur ? "selected" : ""}>${c}</option>`).join("")}</select></div>
-  </div>
+  <div class="auth-f"><label for="a_name">Full name</label><input id="a_name" autocomplete="name" placeholder="Your name" maxlength="80" required autofocus></div>
+  <div class="auth-f"><label for="a_email">Work email</label><input id="a_email" type="email" autocomplete="email" placeholder="name@company.com" required></div>
+  ${pwField("a_pw", "Password", "new-password")}
   <button class="auth-go" type="submit">Create account</button>
   ${googleBlock(cfg)}
   <p class="auth-switch">Already have an account? <a data-mode="login" href="#signin">Sign in</a></p>
-</form>`;
-  },
+</form>`,
 
   forgot: () => `<form class="auth-card" id="authForm" data-mode="forgot" novalidate>
   <h2>Reset your password</h2>
@@ -124,7 +102,7 @@ const FORMS = {
   <h2>Set a new password</h2>
   <p class="sub">Choose a password you do not use anywhere else. Other devices will be signed out.</p>
   <div class="auth-err" id="authErr" role="alert"></div>
-  ${pwField("a_pw", "New password", "new-password", true)}
+  ${pwField("a_pw", "New password", "new-password")}
   ${pwField("a_pw2", "Repeat the password", "new-password")}
   <button class="auth-go" type="submit">Save and sign in</button>
 </form>`,
@@ -137,16 +115,6 @@ const FORMS = {
   <p class="auth-switch"><a data-mode="login" href="#signin">Back to sign in</a></p>
 </div>`,
 };
-
-function strength(pw) {
-  let s = 0;
-  if (pw.length >= 8) s++;
-  if (pw.length >= 12) s++;
-  if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) s++;
-  if (/\d/.test(pw)) s++;
-  if (/[^A-Za-z0-9]/.test(pw)) s++;
-  return s;
-}
 
 /** Reads where the person wanted to go from the address: #signup, #forgot, #reset=TOKEN, #signin?error=... */
 function fromHash() {
@@ -177,7 +145,7 @@ export function showAuth() {
       const help = cfg.support_email ? `<a href="mailto:${esc(cfg.support_email)}">Help</a>` : "";
       root.innerHTML = `<div class="auth-bg" aria-hidden="true"></div>
         <main class="auth-main">${BRAND}<div class="auth-panel">${FORMS[mode](cfg, extra)}</div></main>
-        <footer class="auth-foot">${languageControl()}${help}<span class="auth-grow"></span><span>© ${new Date().getFullYear()} VoroniX</span></footer>`;
+        <footer class="auth-foot">${GLOBE}${languageControl(true)}${help}<span class="auth-grow"></span><span class="auth-copy">© ${new Date().getFullYear()} VoroniX</span></footer>`;
       localize(root);
       initLanguageControl(root);
       root.querySelector("[autofocus]")?.focus();
@@ -234,8 +202,8 @@ export function showAuth() {
         return;
       }
       if (e.target.closest("[data-google]")) {
-        const tz = root.querySelector("#a_tz")?.value || guessTimezone();
-        const currency = root.querySelector("#a_cur")?.value || guessCurrency(tz);
+        const tz = guessTimezone();
+        const currency = guessCurrency(tz);
         location.href = `/api/auth/google/start?${new URLSearchParams({ tz, currency })}`;
         return;
       }
@@ -249,13 +217,6 @@ export function showAuth() {
     });
 
     root.addEventListener("input", (e) => {
-      if (e.target.id === "a_pw" && root.querySelector("#a_meter")) {
-        const s = strength(e.target.value);
-        const bar = root.querySelector("#a_meter");
-        bar.style.width = `${(s / 5) * 100}%`;
-        bar.style.background = s <= 1 ? "#e5484d" : s <= 3 ? "#f5a524" : "#30a46c";
-        root.querySelector("#a_pwhint").textContent = e.target.value.length < 8 ? "At least 8 characters." : s <= 2 ? "Okay. Longer is stronger." : "Strong password.";
-      }
       e.target.removeAttribute("aria-invalid");
     });
 
@@ -283,7 +244,6 @@ export function showAuth() {
       };
       err.classList.remove("on");
 
-      if (mode === "register" && !v("a_biz")) return fail("Enter your business name.", "a_biz");
       if (mode === "register" && !v("a_name")) return fail("Enter your name.", "a_name");
       if (mode !== "reset" && !/^\S+@\S+\.\S+$/.test(v("a_email"))) return fail("Enter a valid email address.", "a_email");
       const pw = root.querySelector("#a_pw")?.value ?? "";
@@ -296,9 +256,11 @@ export function showAuth() {
       btn.disabled = true;
       btn.textContent = { login: "Signing in…", register: "Sending verification…", forgot: "Sending…", reset: "Saving…" }[mode];
       try {
-        if (mode === "login") done(await api.post("/auth/login", { email: v("a_email"), password: pw, remember: root.querySelector("#a_remember").checked }));
+        if (mode === "login") done(await api.post("/auth/login", { email: v("a_email"), password: pw, remember: true }));
         else if (mode === "register") {
-          await api.post("/auth/register", { business_name: v("a_biz"), business_type: v("a_type"), full_name: v("a_name"), email: v("a_email"), password: pw, timezone: v("a_tz"), currency: v("a_cur") });
+          const tz = guessTimezone();
+          // The workspace is named after the person; they can rename it in Settings.
+          await api.post("/auth/register", { business_name: `${v("a_name")}'s workspace`.slice(0, 80), full_name: v("a_name"), email: v("a_email"), password: pw, timezone: tz, currency: guessCurrency(tz) });
           draw("verify_sent", v("a_email"));
         }
         else if (mode === "forgot") {
