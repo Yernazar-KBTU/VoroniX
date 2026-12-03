@@ -60,7 +60,7 @@ const Env = z.object({
   APP_URL: z.string().url().default("http://localhost:3000"),
   // Email (password reset links). Without a key, mails are only logged.
   RESEND_API_KEY: z.string().optional(),
-  // SMTP is required for self-service account verification.
+  // SMTP or Resend is required in production for self-service account verification.
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().positive().default(587),
   SMTP_USER: z.string().optional(),
