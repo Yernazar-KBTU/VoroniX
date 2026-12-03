@@ -189,8 +189,9 @@ export function showAuth() {
   return new Promise((resolve) => {
     document.getElementById("app").hidden = true;
     const root = document.createElement("div");
-    root.className = "auth";
+    root.className = "auth auth-enter";
     document.body.appendChild(root);
+    setTimeout(() => root.classList.remove("auth-enter"), 900); // later screens switch without the rise
     document.title = "Sign in · VoroniX";
 
     let cfg = { google: false, support_email: null };
@@ -198,7 +199,7 @@ export function showAuth() {
     let token = start.token ?? null;
 
     const draw = (mode, extra) => {
-      const help = cfg.support_email ? `<a href="mailto:${esc(cfg.support_email)}">Help</a>` : "";
+      const help = cfg.support_email ? `<a class="auth-help" href="mailto:${esc(cfg.support_email)}">Help</a>` : "";
       root.innerHTML = `<div class="auth-bg" aria-hidden="true"></div>
         <main class="auth-main">${BRAND}<div class="auth-panel">${FORMS[mode](cfg, extra)}</div></main>
         <footer class="auth-foot">${GLOBE}${languageControl(true)}<a href="/privacy">Privacy Policy</a><a href="/terms">Terms</a>${help}<span class="auth-grow"></span><span class="auth-copy">© ${new Date().getFullYear()} VoroniX</span></footer>`;
@@ -225,6 +226,20 @@ export function showAuth() {
       .get("/auth/config")
       .then((c) => {
         cfg = c;
+        const mode0 = root.querySelector("#authForm")?.dataset.mode;
+        if (mode0 !== "phone") {
+          // Only the footer depends on the server here: add Help without redrawing the card.
+          const copy = root.querySelector(".auth-copy");
+          if (cfg.support_email && copy && !root.querySelector(".auth-help")) {
+            const a = document.createElement("a");
+            a.className = "auth-help";
+            a.href = `mailto:${cfg.support_email}`;
+            a.textContent = t("Help");
+            copy.previousElementSibling?.before(a);
+          }
+          return;
+        }
+        root.classList.remove("auth-enter");
         const typed = Object.fromEntries([...root.querySelectorAll("input[id],select[id]")].map((el) => [el.id, el.type === "checkbox" ? el.checked : el.value]));
         const mode = root.querySelector("#authForm")?.dataset.mode;
         if (!mode) return;
@@ -304,7 +319,7 @@ export function showAuth() {
 
     const done = (out) => {
       root.remove();
-      document.getElementById("app").hidden = false;
+      // main.js shows the CRM once its first page is drawn.
       history.replaceState(null, "", location.pathname);
       resolve(out);
     };
