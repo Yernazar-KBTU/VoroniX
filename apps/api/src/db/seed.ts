@@ -248,11 +248,24 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     if (!businessId) businessId = (await createAccount({ ...DEMO_BUSINESS, business_name: DEMO_BUSINESS.name, business_type: DEMO_BUSINESS.type, full_name: "Demo Owner", email, password })).business.id;
     // A demo login is a known test address: mark it verified, or sign-in refuses it since email verification (core/003).
     await pool.query(`UPDATE public.users SET email_verified_at = COALESCE(email_verified_at, now()) WHERE email = $1`, [email]);
+    // Demo staff for the other roles, same demo password: admin, accountant and a master linked to barber MS-01.
+    const { hashPassword } = await import("../auth/password.js");
+    const hash = await hashPassword(password);
+    for (const [staffEmail, name, role, masterId] of [
+      ["admin@voronix.dev", "Demo Administrator", "admin", null],
+      ["accountant@voronix.dev", "Demo Accountant", "accountant", null],
+      ["master@voronix.dev", "Demo Master (Тимур Б.)", "master", "MS-01"],
+    ] as const)
+      await pool.query(
+        `INSERT INTO public.users (business_id, email, full_name, password_hash, role, master_id, email_verified_at)
+         VALUES ($1, $2, $3, $4, $5, $6, now()) ON CONFLICT (email) DO NOTHING`,
+        [businessId, staffEmail, name, hash, role, masterId],
+      );
     const { findTenant } = await import("../tenancy/tenants.js");
     const tenant = (await findTenant(businessId))!;
     const counts = await withTenant(tenant, () => seedDemo(pool));
     console.log("demo data loaded:", counts);
-    console.log(`sign in as ${email} / ${password}`);
+    console.log(`sign in as ${email} / ${password} (owner); admin@, accountant@ and master@voronix.dev use the same password`);
   })()
     .catch((e) => {
       console.error(e);

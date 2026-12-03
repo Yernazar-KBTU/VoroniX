@@ -7,6 +7,9 @@
 | Demo login | Email | Password |
 |---|---|---|
 | Owner (admin panel) | `demo@voronix.dev` | `demo-password` |
+| Administrator | `admin@voronix.dev` | `demo-password` |
+| Accountant | `accountant@voronix.dev` | `demo-password` |
+| Master (barber MS-01) | `master@voronix.dev` | `demo-password` |
 
 These are demo values only. Change them with `DEMO_EMAIL` and `DEMO_PASSWORD`, and never use them on a real server (`db:seed` refuses to run in production unless `ALLOW_DEMO_RESET=true`).
 

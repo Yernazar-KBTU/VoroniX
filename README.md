@@ -40,7 +40,16 @@ npm run build && npm start        # http://localhost:3000/app
 
 With Docker instead: `docker compose up --build`, then `docker compose exec app node apps/api/dist/db/seed.js`.
 
-**Demo login (owner, sees the admin panel):** `demo@voronix.dev` / `demo-password`. These are demo values from `seed/`, not real passwords. Other roles: in **Team and roles** add a person as Administrator, Accountant or Master; they get an email link to set their own password (without SMTP the email is printed in the server log).
+**Demo logins** (demo values from `seed/`, not real passwords; all use the password `demo-password`):
+
+| Role | Email | Sees |
+|---|---|---|
+| Owner (admin panel) | `demo@voronix.dev` | everything, including **Team and roles**, Integrations and the SQL console |
+| Administrator (user) | `admin@voronix.dev` | chats, calendar, clients, services, payments, AI knowledge base |
+| Accountant | `accountant@voronix.dev` | payments, refunds, reports |
+| Master | `master@voronix.dev` | own visits (barber MS-01) |
+
+New people are added by the owner in **Team and roles** and get an email link to set their own password (without SMTP the email is printed in the server log).
 
 Tests: `npm test` (needs PostgreSQL; uses the database `crm_test`). No server at all: the [GitHub Pages demo](https://Yernazar-KBTU.github.io/VoroniX/) runs the CRM in the browser with any email and password.
 
