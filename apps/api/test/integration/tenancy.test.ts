@@ -13,7 +13,7 @@ import { bus, sseHandler } from "../../src/realtime/bus.js";
 import { setFallbackTenant, withTenant, type Tenant } from "../../src/tenancy/context.js";
 import { findTenant } from "../../src/tenancy/tenants.js";
 import { getIntegration } from "../../src/repositories/integrations.repo.js";
-import { demo, freshDb } from "./helpers.js";
+import { demo, freshDb, signUp } from "./helpers.js";
 
 const app = createApp();
 const cookieOf = (r: request.Response) =>
@@ -27,10 +27,7 @@ const count = (t: Tenant, table: string) => as(t, async () => (await pool.query<
 beforeAll(async () => {
   await freshDb();
   config.AUTH_REQUIRED = true;
-  const r = await request(app)
-    .post("/api/auth/register")
-    .send({ business_name: "Glow Nails NYC", business_type: "Nail studio", full_name: "Ana Ruiz", email: "ana@glow.example", password: "nails nails 12", timezone: "America/New_York", currency: "USD" })
-    .expect(201);
+  const r = await signUp(app, { business_name: "Glow Nails NYC", business_type: "Nail studio", full_name: "Ana Ruiz", email: "ana@glow.example", password: "nails nails 12", timezone: "America/New_York", currency: "USD" });
   cookie = cookieOf(r);
   other = (await findTenant(r.body.business.id))!;
 });

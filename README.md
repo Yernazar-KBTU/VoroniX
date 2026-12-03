@@ -23,7 +23,7 @@ Many businesses share one server, and each one has its own separate data, time z
 |---|---|---|
 | Demo in the browser | [GitHub Pages](https://Yernazar-KBTU.github.io/VoroniX/) | The whole CRM with the demo barbershop Barberista; changes stay in your tab, the AI is off |
 | Demo with the AI | [claude.ai](https://claude.ai/artifact/ADSNg68LNiherEJNbSeMdR) | Same CRM with a live AI administrator and a shared database |
-| Full system | [Deploy to Render](https://render.com/deploy?repo=https://github.com/Yernazar-KBTU/VoroniX) | Landing page, sign-up, the CRM and PostgreSQL from `render.yaml`, free plan. Keys are added later on the service's Environment page |
+| Full system | [Deploy to Render](https://render.com/deploy?repo=https://github.com/Yernazar-KBTU/VoroniX) | Sign-up, the CRM and PostgreSQL from `render.yaml`, free plan. Keys are added later on the service's Environment page |
 
 Render's free plan is for trying the system: the site sleeps after 15 minutes without visitors and takes about a minute to wake up, and the free database expires 30 days after it is created ([render.com/docs/free](https://render.com/docs/free)). Real clients need paid plans ([render.com/pricing](https://render.com/pricing)).
 
@@ -44,18 +44,18 @@ Columns are found by their headers in English, Russian or Kazakh (Name, Price, D
 
 | Address | What it is |
 |---|---|
-| `/` | Landing page for the link in an Instagram bio: what VoroniX does, how to start, FAQ |
+| `/` | Opens the CRM (`/app`) straight away |
 | `/app` | The CRM: sign in, sign up, “Forgot password?”, then the workspace |
-| `/terms`, `/privacy` | Terms of Service and Privacy Policy. Drafts: fill in the highlighted parts and have a lawyer check them before launch |
 
-![Landing page](docs/images/landing.png)
+The old landing page, Terms and Privacy were removed. A new landing page, with new Terms and Privacy, will be built from scratch.
 
 ## Accounts and businesses
 
-- **Sign up** creates a business and its owner. The business gets its own PostgreSQL schema `t_<id>` with every CRM table, so its clients, chats, bookings and numbering (`CL-0001`, `AP-1001`) are its own. The shared tables in `public` are `businesses`, `users`, `sessions` and `password_resets`.
+- **Sign up** creates a business and its owner after email verification. The business gets its own PostgreSQL schema `t_<id>` with every CRM table, so its clients, chats, bookings and numbering (`CL-0001`, `AP-1001`) are its own. The shared tables in `public` include `businesses`, `users`, `sessions`, pending sign-ups and password resets.
+- **Email verification**: sign-up requires SMTP settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SECURE`, `MAIL_FROM`). VoroniX creates the workspace only after the owner opens the single-use email link (valid for 24 hours). For Docker Compose, set the SMTP values in `.env` and restart the app.
 - **Time zone and currency** are chosen at sign-up. “Today”, the calendar, reminders, the calendar feed and every price follow the business, not the server.
 - **Sign in** with email and password (scrypt hash, HttpOnly cookie, 30 days with “Keep me signed in”, 10 failed attempts per 15 minutes).
-- **Forgot password?** emails a link that works once and for one hour, through [Resend](https://resend.com). Without `RESEND_API_KEY` the email is only written to the server log.
+- **Forgot password?** emails a link that works once and for one hour. Mail uses SMTP when configured, then [Resend](https://resend.com) if `RESEND_API_KEY` is set; otherwise it is written to the server log.
 - **Continue with Google** appears when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set. Authorized redirect URI in Google Cloud: `<APP_URL>/api/auth/google/callback`.
 - **Getting started**: a new business sees a six-step checklist on the dashboard: describe the business, add services, add the team, teach the AI, connect a messenger, try a test chat.
 - **Webhooks carry the business id**: `POST /api/channels/<business id>/<messenger>/inbound` with the header `x-channel-secret`, and the calendar feed `GET /api/integrations/<business id>/calendar.ics?token=…`. The Integrations page shows both addresses.
@@ -116,12 +116,15 @@ A database from before accounts (tables directly in `public`) is not migrated in
 |---|---|
 | `DATABASE_URL` | PostgreSQL connection (the only required one) |
 | `INTEGRATION_ENCRYPTION_KEY` | 32 random bytes encoded as 64 hex characters (`openssl rand -hex 32`), or any random string of at least 32 characters, such as a value the host generates (it is turned into a key with SHA-256). Keep it stable and backed up separately from PostgreSQL; losing it makes saved integration credentials unreadable |
+| `INTEGRATION_ENCRYPTION_KEYS`, `INTEGRATION_ENCRYPTION_ACTIVE_KEY_ID` | Optional keyring used for encryption-key rotation. Keep old and new keys configured until the rotation command completes |
 | `APP_URL` | Public address of the app, used in email links and the Google redirect. On Render it defaults to the service's onrender.com address (`RENDER_EXTERNAL_URL`) |
 | `ANTHROPIC_API_KEY` | Claude writes the replies for every business that has not connected its own key. Without it the built-in rule engine answers, with the same tools and data |
-| `VORONIX_AI_URL`, `VORONIX_AI_KEY` | Address (and optional key) of [VoroniX AI](apps/voronix-ai/README.md), our own intent model. The built-in agent asks it what each client message means; without it, or when it does not answer within `VORONIX_AI_TIMEOUT_MS` (2500 ms), the rules decide alone |
+| `VORONIX_AI_URL`, `VORONIX_AI_KEY` | Address (and optional key) of [VoroniX AI](apps/voronix-ai/README.md), our own intent model (not to be confused with VoroniX.ai in the row below). The built-in agent asks it what each client message means; without it, or when it does not answer within `VORONIX_AI_TIMEOUT_MS` (2500 ms), the rules decide alone |
 | `VORONIX_DATA_URL` | Where VoroniX AI keeps its memory. Default: this app itself at `/ai-data`, in this database. When the AI does not answer, the chat goes to a person and the CRM shows "VoroniX AI is down" |
 | `VORONIX_AI_PUBLIC_URL`, `VORONIX_DATA_PUBLIC_URL` | Addresses the browser uses to open the live AI page from the AI chip |
-| `RESEND_API_KEY`, `MAIL_FROM` | Password reset emails. `MAIL_FROM` must use a domain verified in Resend |
+| `VORONIXAI_URL`, `VORONIXAI_KEY`, `VORONIXAI_TIMEOUT_MS` | A different service from the intent model above, despite the similar name: [VoroniX.ai](https://github.com/Yernazar-KBTU/VoroniX.ai), the AI sales and support agent (guard, personal-data masking, model router). Set its address and its `VORONIX_CRM_KEY` (16 characters or more) here, and a business can choose "VoroniX.ai" as its AI engine in Business setup; until both are set the option stays disabled. When both are set, the CRM also reports every sign-up, sign-in and change (bookings, payments, clients, settings) to VoroniX.ai's console, without passwords or message texts. `VORONIXAI_TIMEOUT_MS` (default 120000) limits one turn |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_SECURE`, `MAIL_FROM` | Required for sign-up verification emails. Use the host, port and credentials from your SMTP provider. |
+| `RESEND_API_KEY` | Optional fallback for password reset emails when SMTP is not configured. |
 | `SUPPORT_EMAIL` | “Help” on the sign-in page and “Contact” on the public pages; hidden when empty |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | “Continue with Google” |
 | `SQL_CONSOLE` | `on` shows the Database page with the read-only SQL console. Default: on outside production, off in production |
@@ -129,6 +132,10 @@ A database from before accounts (tables directly in `public`) is not migrated in
 | `CHANNEL_WEBHOOK_SECRET` | Optional secret that every business's inbound webhook accepts, for a gateway the platform runs itself |
 
 Empty values (`SUPPORT_EMAIL=`) count as not set.
+
+### Rotating integration encryption keys
+
+First deploy a version that supports the keyring while keeping the existing single-key setting unchanged; it continues writing `v1` records until the keyring is enabled. Then generate a new key, configure a JSON keyring containing the old key under `default` and the new key under a fresh ID, and set `INTEGRATION_ENCRYPTION_ACTIVE_KEY_ID` to that new ID. Restart the app so new secrets use the new key, then run `npm run keys:rotate --workspace @crm/api` (or `docker compose exec app node apps/api/dist/integrations/rotate-encryption-key.js`). The command processes every business schema, reports counts only, and can safely be rerun if interrupted. Keep both keys until it exits successfully and you have verified the integrations; then remove the old key and the legacy `INTEGRATION_ENCRYPTION_KEY` setting. Do not roll back to an application version that cannot read `v2` secrets after rotation has started.
 
 ## VoroniX AI (our own model)
 
@@ -138,7 +145,6 @@ Empty values (`SUPPORT_EMAIL=`) count as not set.
 
 ```
 Telegram / WhatsApp / Instagram ──► channel webhook (business id) ─┐
-Landing page, Terms, Privacy (static)                              │
 Web CRM (Vite, ES modules) ──────► REST API, session cookie ───────┤  Express 5 + TypeScript
                                    ◄── SSE events (own business) ──┤
                                                                    ├─► services (booking, conversations)
@@ -163,9 +169,7 @@ apps/
     test/unit          60 tests, no database
     test/integration   111 tests on a real PostgreSQL
   web/
-    index.html         landing page
     app.html           the CRM (13 pages), live updates over SSE
-    terms.html, privacy.html
 db/migrations/core     001_accounts.sql: businesses, users, sessions, password resets (schema public)
 db/migrations/tenant   001_init.sql … 006_reminders.sql: the CRM tables, applied to every business schema
 site/                  browser-only demo published to GitHub Pages
@@ -226,6 +230,9 @@ Load test (single Node process, laptop-class container, 50 connections, 0 errors
 | ![Calendar](docs/images/calendar.png) | ![Analytics](docs/images/analytics.png) |
 
 ## Team
+
+- **Yernazar Altynbekov** ([@Yernazar-KBTU](https://github.com/Yernazar-KBTU)): Project Lead
+- **Kamila Balabatyr** ([@kamilabalabatyr](https://github.com/kamilabalabatyr)): Co-founder
 
 Basics of Information Systems, Fall 2026. Balabatyr Kamila, Ussenbayeva Alua, Aitakhyn Inzhu, Askarova Akbota, Altynbekov Yernazar, Nurzhanov Amirkhan.
 

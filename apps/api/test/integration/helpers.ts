@@ -1,3 +1,6 @@
+import type { Express } from "express";
+import request from "supertest";
+import { outbox } from "../../src/lib/mailer.js";
 import { migrate, resetDatabase } from "../../src/db/migrate.js";
 import { pool } from "../../src/db/pool.js";
 import { createDemoBusiness } from "../../src/db/seed.js";
@@ -36,4 +39,16 @@ export async function until<T>(fn: () => Promise<T>, ok: (v: T) => boolean, time
     if (ok(v) || Date.now() > end) return v;
     await new Promise((r) => setTimeout(r, 50));
   }
+}
+
+/** The token from the last "Verify your VoroniX email" mail sent to this address. */
+export function verifyToken(email: string): string {
+  const mail = [...outbox].reverse().find((m) => m.to === email.toLowerCase() && m.subject === "Verify your VoroniX email");
+  return /#verify=([\w-]+)/.exec(mail?.text ?? "")?.[1] ?? "";
+}
+
+/** Sign-up as a person does it: the form (202), then the link from the email (201, signed in). */
+export async function signUp(app: Express, body: Record<string, unknown>): Promise<request.Response> {
+  await request(app).post("/api/auth/register").send(body).expect(202);
+  return request(app).post("/api/auth/register/verify").send({ token: verifyToken(String(body.email)) }).expect(201);
 }

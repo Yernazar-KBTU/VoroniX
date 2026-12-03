@@ -1,22 +1,23 @@
 import { api } from "../api.js";
 import { meta } from "../store.js";
 import { render } from "../ui.js";
-import { $, esc, fmtAt, head, toast } from "../util.js";
+import { $, GLYPH, esc, fmtAt, head, toast } from "../util.js";
+import { t } from "../i18n.js";
 
 // Integrations: one card per outside service, a side panel to connect it.
 // The list comes from GET /api/integrations; tokens the owner types are
 // sent once and only their last four characters ever come back.
 
 const LOGO = {
-  telegram: ["#2aa3e0", '<path d="M21 4 3 11l6 2 2 6 3-4 5 4z" fill="#fff"/>'],
-  whatsapp: ["#25b860", '<path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3z" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M9 8c0 4 3 7 7 7l1-2-2-1-1 1c-1-.5-2-1.5-2.5-2.5l1-1-1-2z" fill="#fff"/>'],
-  instagram: ["#d6338a", '<rect x="5" y="5" width="14" height="14" rx="4" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="16.3" cy="7.7" r="1" fill="#fff"/>'],
-  claude: ["#d97757", '<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4" stroke="#fff" stroke-width="2" stroke-linecap="round"/>'],
-  kaspi: ["#f14635", '<rect x="5" y="7" width="14" height="10" rx="2" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M5 11h14" stroke="#fff" stroke-width="1.8"/>'],
-  google_calendar: ["#4285f4", '<rect x="4" y="5" width="16" height="15" rx="2" fill="#fff"/><path d="M4 9h16" stroke="#4285f4" stroke-width="2"/><text x="12" y="18" text-anchor="middle" font-size="7" font-weight="700" fill="#4285f4" font-family="Arial">31</text>'],
-  webhook: ["#6a5cff", '<circle cx="7" cy="16" r="2.4" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="17" cy="16" r="2.4" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="7" r="2.4" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M11 9.2 8 14M13 9.2l3 4.8M9.4 16h5.2" stroke="#fff" stroke-width="1.8"/>'],
+  telegram: ["linear-gradient(160deg,#37aee2,#1e96c8)", GLYPH.Telegram],
+  whatsapp: ["linear-gradient(160deg,#3ccf6e,#1ea952)", GLYPH.WhatsApp],
+  instagram: ["radial-gradient(circle at 28% 108%,#fdd36b 0,#f58a3a 28%,#e1306c 56%,#b0329e 78%,#6a4bd6 100%)", GLYPH.Instagram],
+  claude: ["linear-gradient(160deg,#df8a66,#c4633f)", '<path d="M12 3.5v17M3.5 12h17M6 6l12 12M18 6 6 18"/>'],
+  kaspi: ["linear-gradient(160deg,#f5574a,#d92f22)", '<rect x="3.5" y="6" width="17" height="12" rx="2.5"/><path d="M3.5 10h17M7 14.5h4"/>'],
+  google_calendar: ["linear-gradient(160deg,#5a95f5,#2f6fdf)", '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 9.5h16M8.5 3.5v3M15.5 3.5v3"/><path d="M8.5 13h1.5M12 13h1.5M8.5 16.5h1.5M12 16.5h1.5" stroke-width="2.2"/>'],
+  webhook: ["linear-gradient(160deg,#7f73ff,#5b4ce0)", '<circle cx="6.5" cy="16.5" r="2.5"/><circle cx="17.5" cy="16.5" r="2.5"/><circle cx="12" cy="6.5" r="2.5"/><path d="m10.8 8.7-3 5.4M13.2 8.7l3 5.4M9 16.5h6"/>'],
 };
-const logo = (id) => `<span class="ilogo" style="background:${LOGO[id][0]}"><svg viewBox="0 0 24 24">${LOGO[id][1]}</svg></span>`;
+const logo = (id) => `<span class="ilogo" style="background:${LOGO[id][0]}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LOGO[id][1]}</svg></span>`;
 const STATUS = { connected: ["Connected", "Paid"], error: ["Error", "No-show"], off: ["Not connected", "Cancelled"] };
 const statusPill = (s) => `<span class="pill ${STATUS[s][1]}">${STATUS[s][0]}</span>`;
 
@@ -40,8 +41,8 @@ function details(p) {
   const fields = p.fields
     .map((f) => {
       const val = f.secret ? "" : (p.settings[f.key] ?? "");
-      const ph = f.secret && p.secret_hint ? `Saved ${p.secret_hint}. Paste a new one to replace it` : (f.placeholder ?? "");
-      return `<div class="f"><label for="if_${f.key}">${esc(f.label)}${f.required ? "" : ' <span class="muted">(optional)</span>'}</label><input class="inp" id="if_${f.key}" data-fresh="1" ${f.secret ? 'type="password" autocomplete="off"' : ""} value="${esc(val)}" placeholder="${esc(ph)}"></div>`;
+      const ph = f.secret && p.secret_hint ? `${t("Saved")} ${p.secret_hint}. ${t("Paste a new one to replace it")}` : (f.placeholder ?? "");
+      return `<div class="f"><label for="if_${f.key}">${esc(t(f.label))}${f.required ? "" : ` <span class="muted">(${t("optional")})</span>`}</label><input class="inp" id="if_${f.key}" data-fresh="1" ${f.secret ? 'type="password" autocomplete="off"' : ""} value="${esc(val)}" placeholder="${esc(t(ph))}"></div>`;
     })
     .join("");
   let extra = "";
@@ -50,10 +51,10 @@ function details(p) {
   if (p.id === "google_calendar" && conn) extra = copyRow("Calendar address", addr(`/integrations/${meta.business?.id}/calendar.ics?token=${p.shared_secret}`));
   if (p.id === "webhook" && conn) extra = copyRow("Header x-voronix-secret", p.shared_secret);
   if (p.id === "telegram" && conn) extra = `<p class="small muted" style="margin:0">Replies from the AI and from administrators in Chats go back to the client in Telegram.</p>`;
-  return `<section class="panel ipanel"><div class="ph">${logo(p.id)}<div style="min-width:0"><h3>${esc(p.name)}</h3><span class="muted small">${esc(p.group)}</span></div><span class="grow"></span>${statusPill(p.status)}</div>
+  return `<section class="panel ipanel"><div class="ph">${logo(p.id)}<div style="min-width:0"><h3>${esc(p.name)}</h3><span class="muted small">${esc(t(p.group))}</span></div><span class="grow"></span>${statusPill(p.status)}</div>
   <div class="pad" style="display:flex;flex-direction:column;gap:12px">
-   <p style="margin:0">${esc(p.description)}</p>
-   ${p.status_detail ? `<div class="answer ${p.status === "error" ? "bad" : ""}">${esc(p.status_detail)}${fmtAt(p.checked_at) ? `<span class="muted small"> · checked ${fmtAt(p.checked_at)}</span>` : ""}</div>` : ""}
+   <p style="margin:0">${esc(t(p.description))}</p>
+   ${p.status_detail ? `<div class="answer ${p.status === "error" ? "bad" : ""}">${esc(t(p.status_detail))}${fmtAt(p.checked_at) ? `<span class="muted small"> · ${t("checked")} ${fmtAt(p.checked_at)}</span>` : ""}</div>` : ""}
    ${p.from_env ? `<p class="small muted" style="margin:0">Included in VoroniX. You can connect your own Anthropic key instead if you want the AI usage billed to you.</p>` : ""}
    <form id="intForm" data-int="${p.id}" style="display:flex;flex-direction:column;gap:10px">${fields}
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn create" type="submit" ${st.busy ? "disabled" : ""}>${st.busy ? "Checking…" : conn ? "Save and check" : "Connect"}</button>
@@ -61,7 +62,7 @@ function details(p) {
    </form>
    ${extra}
    <h4 class="muted small" style="margin:4px 0 0">How to connect</h4>
-   <ol class="small muted" style="margin:0;padding-left:18px">${p.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
+   <ol class="small muted" style="margin:0;padding-left:18px">${p.steps.map((s) => `<li>${esc(t(s))}</li>`).join("")}</ol>
   </div></section>`;
 }
 
@@ -80,10 +81,10 @@ export const integrations = {
   <section class="panel"><div class="ph"><h3>Services</h3><span class="grow"></span><span class="muted small">${on} of ${st.list.length} connected</span></div>
    <div class="pad" style="display:flex;flex-direction:column;gap:16px">${groups
      .map(
-       (g) => `<div><h4 class="muted small" style="margin:0 0 8px;text-transform:uppercase;letter-spacing:.05em">${esc(g)}</h4><div class="igrid">${st.list
+       (g) => `<div><h4 class="muted small" style="margin:0 0 8px;text-transform:uppercase;letter-spacing:.05em">${esc(t(g))}</h4><div class="igrid">${st.list
          .filter((p) => p.group === g)
          .map(
-           (p) => `<button class="icard ${p.id === st.sel ? "on" : ""}" data-intsel="${p.id}">${logo(p.id)}<span class="ibody"><b>${esc(p.name)}</b><span class="muted small">${esc(p.description)}</span></span>${statusPill(p.status)}</button>`,
+           (p) => `<button class="icard ${p.id === st.sel ? "on" : ""}" data-intsel="${p.id}">${logo(p.id)}<span class="ibody"><b>${esc(p.name)}</b><span class="muted small">${esc(t(p.description))}</span></span>${statusPill(p.status)}</button>`,
          )
          .join("")}</div></div>`,
      )
@@ -117,7 +118,7 @@ async function run(fn) {
   try {
     const v = await fn();
     st.list = st.list.map((p) => (p.id === v.id ? v : p));
-    toast(v.status === "connected" ? `${v.name}: connected` : v.status === "off" ? `${v.name}: disconnected` : `${v.name}: ${v.status_detail}`);
+    toast(v.status === "connected" ? `${v.name}: ${t("connected")}` : v.status === "off" ? `${v.name}: ${t("Not connected")}` : `${v.name}: ${t(v.status_detail)}`);
   } catch (e) {
     toast(e.message);
   } finally {

@@ -1,5 +1,13 @@
-import "dotenv/config";
+import { config as loadDotEnv } from "dotenv";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { integrationEncryptionConfigFrom } from "./integrations/encryption.js";
+
+// Resolve from this file so workspace scripts launched in apps/api still load
+// the repository-root .env rather than looking for apps/api/.env.
+const here = path.dirname(fileURLToPath(import.meta.url));
+loadDotEnv({ path: path.resolve(here, "../../../.env") });
 
 const Env = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -7,6 +15,8 @@ const Env = z.object({
   DATABASE_URL: z.string().default("postgresql://crm:crm@localhost:5432/crm"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   INTEGRATION_ENCRYPTION_KEY: z.string().refine((v) => /^[0-9a-fA-F]{64}$/.test(v) || v.trim().length >= 32, "must be 64 hexadecimal characters or a random string of at least 32 characters").optional(),
+  INTEGRATION_ENCRYPTION_KEYS: z.string().optional(),
+  INTEGRATION_ENCRYPTION_ACTIVE_KEY_ID: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional(),
 
   // AI. Without a key the deterministic offline agent answers instead of Claude.
   ANTHROPIC_API_KEY: z.string().optional(),
@@ -28,6 +38,11 @@ const Env = z.object({
   // Address of the data server as a browser on this computer reaches it (for the AI site link).
   VORONIX_DATA_PUBLIC_URL: z.string().url().optional(),
   VORONIX_AI_PUBLIC_URL: z.string().url().optional(),
+  // VoroniX.ai (github.com/Yernazar-KBTU/VoroniX.ai): the third AI a business can pick
+  // in Business setup. Its own server; the key is its VORONIX_CRM_KEY.
+  VORONIXAI_URL: z.string().url().optional(),
+  VORONIXAI_KEY: z.string().optional(),
+  VORONIXAI_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(300_000).default(120_000),
 
   // Channels. Each business connects its own Telegram bot on the Integrations
   // page. This optional secret is accepted by every business's inbound
@@ -45,6 +60,12 @@ const Env = z.object({
   APP_URL: z.string().url().default("http://localhost:3000"),
   // Email (password reset links). Without a key, mails are only logged.
   RESEND_API_KEY: z.string().optional(),
+  // SMTP or Resend is required in production for self-service account verification.
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
+  SMTP_SECURE: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
   MAIL_FROM: z.string().default("VoroniX <no-reply@example.com>"),
   // Shown as "Help" on the sign-in page and in the app. Hidden when empty.
   SUPPORT_EMAIL: z.string().email().optional(),
@@ -69,12 +90,19 @@ if (!parsed.success) {
   console.error("Invalid environment:", parsed.error.flatten().fieldErrors);
   process.exit(1);
 }
+try {
+  integrationEncryptionConfigFrom(parsed.data);
+} catch (err) {
+  console.error("Invalid integration encryption configuration:", (err as Error).message);
+  process.exit(1);
+}
 
 export const config = {
   ...parsed.data,
   ALLOW_DEMO_RESET: parsed.data.ALLOW_DEMO_RESET ? parsed.data.ALLOW_DEMO_RESET === "true" : parsed.data.NODE_ENV !== "production",
   SQL_CONSOLE: (parsed.data.SQL_CONSOLE ?? (parsed.data.NODE_ENV === "production" ? "off" : "on")) === "on",
   APP_URL: parsed.data.APP_URL.replace(/\/+$/, ""),
+  SMTP_ENABLED: !!(parsed.data.SMTP_HOST && parsed.data.SMTP_USER && parsed.data.SMTP_PASSWORD),
   // VoroniX AI keeps its memory in this database, served by this app at /ai-data.
   VORONIX_DATA_URL: parsed.data.VORONIX_DATA_URL ?? `http://127.0.0.1:${parsed.data.PORT}/ai-data`,
   VORONIX_DATA_PUBLIC_URL: parsed.data.VORONIX_DATA_PUBLIC_URL ?? `${parsed.data.APP_URL.replace(/\/+$/, "")}/ai-data`,

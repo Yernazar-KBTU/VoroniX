@@ -10,12 +10,13 @@ export interface User {
   business_id: string;
   email: string;
   full_name: string;
-  role: "owner" | "admin" | "staff";
+  role: "owner" | "admin" | "accountant" | "master" | "staff";
+  master_id?: string | null;
 }
 export type UserWithSecrets = User & { password_hash: string | null; google_sub: string | null; email_verified_at: Date | null };
 
 const BIZ = `b.business_id AS id, b.name, b.country, b.timezone, b.currency`;
-const USER = `u.user_id AS id, u.business_id, u.email, u.full_name, u.role`;
+const USER = `u.user_id AS id, u.business_id, u.email, u.full_name, u.role, u.master_id`;
 
 export async function getBusiness(db: Db, id: string): Promise<Business | null> {
   return (await db.query<Business>(`SELECT ${BIZ} FROM public.businesses b WHERE b.business_id = $1`, [id])).rows[0] ?? null;
@@ -37,6 +38,41 @@ export async function findUserByEmail(db: Db, email: string): Promise<UserWithSe
   return (
     (await db.query<UserWithSecrets>(`SELECT ${USER}, u.password_hash, u.google_sub, u.email_verified_at FROM public.users u WHERE u.email = $1`, [email])).rows[0] ?? null
   );
+}
+
+export interface PendingSignup {
+  business_name: string;
+  business_type?: string;
+  full_name: string;
+  email: string;
+  password_hash: string;
+  country?: string;
+  timezone: string;
+  currency: string;
+}
+
+export async function savePendingSignup(db: Db, p: PendingSignup, tokenHash: string): Promise<void> {
+  await db.query(
+    `INSERT INTO public.pending_signups (email, business_name, business_type, full_name, password_hash, country, timezone, currency, token_hash, expires_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,now() + interval '24 hours')
+     ON CONFLICT (email) DO UPDATE SET business_name=EXCLUDED.business_name, business_type=EXCLUDED.business_type,
+       full_name=EXCLUDED.full_name, password_hash=EXCLUDED.password_hash, country=EXCLUDED.country,
+       timezone=EXCLUDED.timezone, currency=EXCLUDED.currency, token_hash=EXCLUDED.token_hash,
+       created_at=now(), expires_at=now() + interval '24 hours'`,
+    [p.email,p.business_name,p.business_type ?? null,p.full_name,p.password_hash,p.country ?? null,p.timezone,p.currency,tokenHash],
+  );
+}
+
+export async function takePendingSignup(db: Db, tokenHash: string): Promise<PendingSignup | null> {
+  const { rows } = await db.query<PendingSignup>(
+    `DELETE FROM public.pending_signups WHERE token_hash=$1 AND expires_at > now() RETURNING business_name,business_type,full_name,email,password_hash,country,timezone,currency`,
+    [tokenHash],
+  );
+  return rows[0] ?? null;
+}
+
+export async function deletePendingSignup(db: Db, tokenHash: string): Promise<void> {
+  await db.query(`DELETE FROM public.pending_signups WHERE token_hash=$1`, [tokenHash]);
 }
 
 export async function findUserByGoogle(db: Db, sub: string): Promise<User | null> {

@@ -6,6 +6,7 @@ import "./auth.css";
 import { api } from "./api.js";
 import { logo } from "./logo.js";
 import { esc } from "./util.js";
+import { initLanguageControl, languageControl, localize, t } from "./i18n.js";
 
 const CURRENCIES = ["USD", "EUR", "GBP", "CAD", "AUD", "NZD", "SGD", "HKD", "JPY", "KRW", "CNY", "TWD", "INR", "IDR", "THB", "PHP", "VND", "MYR", "AED", "KZT"];
 const TYPES = ["Barbershop", "Beauty salon", "Nail studio", "Spa and massage", "Clinic or dental office", "Fitness or yoga studio", "Tutoring or classes", "Other appointment business"];
@@ -14,6 +15,9 @@ const ERRORS = {
   google_cancelled: "Google sign-in was cancelled.",
   google_unverified: "This Google account has no verified email address.",
   google_off: "Google sign-in is not available yet. Use your email instead.",
+  email_unavailable: "Email verification is temporarily unavailable. Please try again later.",
+  email_send_failed: "We could not send the verification email. Check your address and try again.",
+  verification_link_invalid: "This verification link has expired or was already used. Please sign up again.",
 };
 
 function guessTimezone() {
@@ -63,7 +67,7 @@ const STORIES = [
 ];
 const story = (i) => {
   const s = STORIES[i % STORIES.length];
-  return `<p class="sub">A client wrote at ${s.at}.</p><div class="auth-chat">${s.msgs.map(([k, t]) => `<div class="${k}">${esc(t)}</div>`).join("")}</div>`;
+  return `<p class="sub">${t("A client wrote at")} ${s.at}.</p><div class="auth-chat">${s.msgs.map(([k, message]) => `<div class="${k}">${esc(t(message))}</div>`).join("")}</div>`;
 };
 const GLASS = `<aside class="auth-glass" aria-label="Example conversation">
   <h3>While you were busy</h3>
@@ -111,7 +115,6 @@ const FORMS = {
     <div class="auth-f"><label for="a_cur">Currency</label><select id="a_cur">${CURRENCIES.map((c) => `<option ${c === cur ? "selected" : ""}>${c}</option>`).join("")}</select></div>
   </div>
   <button class="auth-go" type="submit">Create account</button>
-  <p class="auth-legal">By creating an account you agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and the <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
   <p class="auth-switch">Already have an account? <a data-mode="login" href="#signin">Sign in</a></p>
 </form>`;
   },
@@ -131,6 +134,15 @@ const FORMS = {
   <p class="sub">If an account exists for <b>${esc(email)}</b>, we sent a link to set a new password. It works once, for one hour. Check the spam folder if it does not arrive in a few minutes.</p>
   <button class="auth-go" type="button" data-mode-btn="login">Back to sign in</button>
 </div>`,
+
+  verify_sent: (_cfg, email) => `<div class="auth-card" id="authForm">
+  <div class="auth-badge" aria-hidden="true">✉️</div>
+  <h2>Verify your email</h2>
+  <p class="sub">We sent a verification link to <b>${esc(email)}</b>. Open it to create your workspace. The link expires in 24 hours.</p>
+  <button class="auth-go" type="button" data-mode-btn="login">Back to sign in</button>
+</div>`,
+
+  verifying: () => `<div class="auth-card" id="authForm"><div class="auth-badge" aria-hidden="true">✉️</div><h2>Verifying your email…</h2><p class="sub">Please wait while we create your workspace.</p></div>`,
 
   reset: () => `<form class="auth-card" id="authForm" data-mode="reset" novalidate>
   <h2>Set a new password</h2>
@@ -164,6 +176,7 @@ function strength(pw) {
 function fromHash() {
   const h = location.hash.slice(1);
   if (h.startsWith("reset=")) return { mode: "reset", token: h.slice(6) };
+  if (h.startsWith("verify=")) return { mode: "verifying", token: h.slice(7) };
   if (h === "signup") return { mode: "register" };
   if (h === "forgot") return { mode: "forgot" };
   const err = /error=(\w+)/.exec(h)?.[1];
@@ -187,9 +200,11 @@ export function showAuth() {
 
     const draw = (mode, extra) => {
       const help = cfg.support_email ? `<a href="mailto:${esc(cfg.support_email)}">Help</a>` : "";
-      root.innerHTML = `${ART}<header class="auth-top"><a href="/" class="auth-home" aria-label="VoroniX home">${logo(38)}</a>${help}</header>
+      root.innerHTML = `${ART}<header class="auth-top"><a href="/" class="auth-home" aria-label="VoroniX home">${logo(38)}</a>${languageControl()}${help}</header>
         <main class="auth-main">${HERO}<div class="auth-pair">${FORMS[mode](cfg, extra)}${GLASS}</div></main>
-        <footer class="auth-foot"><span>© ${new Date().getFullYear()} VoroniX</span><a href="/terms">Terms</a><a href="/privacy">Privacy</a>${help}</footer>`;
+        <footer class="auth-foot"><span>© ${new Date().getFullYear()} VoroniX</span>${help}</footer>`;
+      localize(root);
+      initLanguageControl(root);
       root.querySelector("[autofocus]")?.focus();
       storyIdx = 0;
     };
@@ -200,12 +215,12 @@ export function showAuth() {
     const showError = (msg) => {
       const err = root.querySelector("#authErr");
       if (!err) return;
-      err.textContent = msg;
+      err.textContent = t(msg);
       err.classList.add("on");
     };
 
     // Draw at once, then add what the server offers (Google, help address) when it answers.
-    draw(start.mode === "reset" ? "reset" : start.mode);
+    draw(start.mode === "reset" ? "reset" : start.mode === "verifying" ? "verifying" : start.mode);
     if (start.error) showError(start.error);
     api
       .get("/auth/config")
@@ -227,6 +242,14 @@ export function showAuth() {
         .post("/auth/reset/check", { token })
         .then((r) => !r.valid && draw("expired"))
         .catch(() => {});
+    if (start.mode === "verifying")
+      api.post("/auth/register/verify", { token: start.token })
+        .then((out) => done(out))
+        .catch((ex) => {
+          history.replaceState(null, "", "#signup");
+          draw("register");
+          showError(ex.status ? ex.message : "Cannot reach the server. Check your connection and try again.");
+        });
 
     const timer = setInterval(() => {
       const el = root.querySelector("#authStory");
@@ -303,11 +326,13 @@ export function showAuth() {
       const btn = form.querySelector(".auth-go");
       const label = btn.textContent;
       btn.disabled = true;
-      btn.textContent = { login: "Signing in…", register: "Creating your workspace…", forgot: "Sending…", reset: "Saving…" }[mode];
+      btn.textContent = { login: "Signing in…", register: "Sending verification…", forgot: "Sending…", reset: "Saving…" }[mode];
       try {
         if (mode === "login") done(await api.post("/auth/login", { email: v("a_email"), password: pw, remember: root.querySelector("#a_remember").checked }));
-        else if (mode === "register")
-          done(await api.post("/auth/register", { business_name: v("a_biz"), business_type: v("a_type"), full_name: v("a_name"), email: v("a_email"), password: pw, timezone: v("a_tz"), currency: v("a_cur") }));
+        else if (mode === "register") {
+          await api.post("/auth/register", { business_name: v("a_biz"), business_type: v("a_type"), full_name: v("a_name"), email: v("a_email"), password: pw, timezone: v("a_tz"), currency: v("a_cur") });
+          draw("verify_sent", v("a_email"));
+        }
         else if (mode === "forgot") {
           await api.post("/auth/forgot", { email: v("a_email") });
           history.replaceState(null, "", "#signin");

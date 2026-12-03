@@ -8,7 +8,7 @@ import { pool } from "../../src/db/pool.js";
 import { hashPassword, verifyPassword } from "../../src/auth/password.js";
 import { googleDeps } from "../../src/auth/auth.service.js";
 import { outbox } from "../../src/lib/mailer.js";
-import { freshDb } from "./helpers.js";
+import { freshDb, signUp, verifyToken } from "./helpers.js";
 
 const app = createApp();
 const owner = { business_name: "Fade Studio", full_name: "Jordan Lee", email: "Jordan@Example.com", password: "correct horse 42", timezone: "America/New_York", currency: "USD", country: "US" };
@@ -42,8 +42,18 @@ describe("accounts", () => {
     await request(app).get("/api/auth/me").expect(401);
   });
 
+  it("keeps a sign-up pending until the email is proven", async () => {
+    const r = await request(app).post("/api/auth/register").send(owner).expect(202);
+    expect(r.headers["set-cookie"]).toBeUndefined();
+    expect(outbox.at(-1)).toMatchObject({ to: "jordan@example.com", subject: "Verify your VoroniX email" });
+    expect((await pool.query(`SELECT 1 FROM users WHERE email = 'jordan@example.com'`)).rowCount).toBe(0);
+    await request(app).post("/api/auth/login").send({ email: owner.email, password: owner.password }).expect(401);
+    const bad = await request(app).post("/api/auth/register/verify").send({ token: "not-a-real-token-000000000000" }).expect(400);
+    expect(bad.body.error).toBe("verification_link_invalid");
+  });
+
   it("signs up a business and its owner, and starts a session", async () => {
-    const r = await request(app).post("/api/auth/register").send(owner).expect(201);
+    const r = await signUp(app, owner);
     expect(r.body.user).toMatchObject({ email: "jordan@example.com", full_name: "Jordan Lee", role: "owner" });
     expect(r.body.business).toMatchObject({ name: "Fade Studio", timezone: "America/New_York", currency: "USD", country: "US" });
     expect(r.body.user.password_hash).toBeUndefined();
@@ -200,13 +210,16 @@ describe("Continue with Google", () => {
     expect((await signInWithGoogle({ sub: "g-201", email: "y@example.com", email_verified: false })).headers.location).toBe("/app#signin?error=google_unverified");
   });
 
-  it("takes over an address someone registered without proving it: their password stops working", async () => {
-    await request(app).post("/api/auth/register").send({ ...owner, email: "victim@example.com", business_name: "Squatter" }).expect(201);
+  it("an unproven sign-up does not block the real owner of the address", async () => {
+    await request(app).post("/api/auth/register").send({ ...owner, email: "victim@example.com", business_name: "Squatter" }).expect(202);
+    const squatterLink = verifyToken("victim@example.com");
     const r = await signInWithGoogle({ sub: "g-300", email: "victim@example.com", name: "Real Owner" });
     expect(r.headers.location).toBe("/app");
     await request(app).post("/api/auth/login").send({ email: "victim@example.com", password: owner.password }).expect(401);
     const { rows } = await pool.query(`SELECT password_hash, google_sub, email_verified_at FROM users WHERE email = 'victim@example.com'`);
     expect(rows[0]).toMatchObject({ password_hash: null, google_sub: "g-300" });
     expect(rows[0].email_verified_at).not.toBeNull();
+    // The unproven sign-up can no longer create a second account for this address.
+    await request(app).post("/api/auth/register/verify").send({ token: squatterLink }).expect(409);
   });
 });
