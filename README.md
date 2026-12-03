@@ -66,6 +66,7 @@ Tests: `npm test` (needs PostgreSQL; uses the database `crm_test`). No server at
 |---|---|
 | ![Chats: the AI books and takes a prepayment](docs/screenshots/chats.jpg) | ![Team and roles admin panel](docs/screenshots/admin-team-roles.jpg) |
 | ![Search](docs/screenshots/search.jpg) | ![Interface in Russian](docs/screenshots/language-russian.jpg) |
+| ![Interface in Kazakh: Team and roles](docs/screenshots/language-kazakh.jpg) | ![Admin panel: add a person with a role](docs/screenshots/admin-add-person.jpg) |
 
 ## Project structure
 
@@ -104,7 +105,6 @@ The code of each app lives in its own `src/` folder, because the project is an n
 | | Link | What works |
 |---|---|---|
 | Demo in the browser | [GitHub Pages](https://Yernazar-KBTU.github.io/VoroniX/) | The whole CRM with the demo barbershop Barberista; changes stay in your tab, the AI is off |
-| Demo with the AI | [claude.ai](https://claude.ai/artifact/ADSNg68LNiherEJNbSeMdR) | Same CRM with a live AI administrator and a shared database |
 | Full system | [Deploy to Render](https://render.com/deploy?repo=https://github.com/Yernazar-KBTU/VoroniX) | Sign-up, the CRM and PostgreSQL from `render.yaml`, free plan. Keys are added later on the service's Environment page |
 
 Render's free plan is for trying the system: the site sleeps after 15 minutes without visitors and takes about a minute to wake up, and the free database expires 30 days after it is created ([render.com/docs/free](https://render.com/docs/free)). Real clients need paid plans ([render.com/pricing](https://render.com/pricing)).
@@ -145,13 +145,14 @@ The landing page is at `/` (`apps/web/index.html`, styles and script in `apps/we
 
 ## Integrations
 
-![Integrations page](docs/images/integrations.png)
+![Integrations page](docs/screenshots/integrations.jpg)
 
 The **Integrations** page connects a business to outside services. Tokens are checked against the real service, stored in the business's `integrations` table, never sent back in full and hidden from the read-only SQL console.
 
 | Service | What it does | How |
 |---|---|---|
 | Telegram | The AI answers clients in your bot | Paste the @BotFather token; the bot starts at once |
+| Gemini AI | Gemini writes the replies | Paste a Google AI Studio key; a live test prompt is sent on connect |
 | Claude AI | Claude writes the replies | Included when the server has `ANTHROPIC_API_KEY`; a business can paste its own Anthropic key instead |
 | WhatsApp, Instagram | Messages land in Chats | Ready webhook address with its own `x-channel-secret` for Meta, 360dialog, Wazzup, Make or n8n |
 | Google Calendar | Every visit in the team's calendars | Private iCal address, add it in Google or Apple Calendar |
@@ -171,23 +172,13 @@ The script ([scripts/mac/install.sh](scripts/mac/install.sh)) downloads and buil
 
 Clients' messages go from Telegram to the CRM and on to VoroniX AI. Its memory (clients, bookings, lessons, model versions) is kept in the CRM's own database, which the CRM serves to the AI and its live page at `/ai-data` (code from the [VoroniX data server](https://github.com/kamilabalabatyr/voronix-data-server)), and its bookings appear in the CRM calendar. Business setup chooses who answers the chats: VoroniX AI or Claude (Claude needs an Anthropic key on the Integrations page).
 
-## Quick start
+## Development mode
+
+The steps in [How to run it](#how-to-run-it) start the built app. While you change the code, run the API and the web app with live reload instead:
 
 ```bash
-docker compose up --build        # PostgreSQL 16 + app on http://localhost:3000
-docker compose exec app node apps/api/dist/db/seed.js   # optional: the demo barbershop
-```
-
-Without Docker (Node 20+, PostgreSQL 16):
-
-```bash
-cp .env.example .env             # set DATABASE_URL and generate INTEGRATION_ENCRYPTION_KEY
-npm install
-npm run db:migrate && npm run db:seed
 npm run dev                      # API :3000, web :5173 (open http://localhost:5173/app)
 ```
-
-Sign in as `demo@voronix.dev` / `demo-password`, or press **Create an account** to start your own business.
 
 A copy of the site that runs without a server (for static hosting or a quick look): `npm run build:demo -w apps/web` writes it to `apps/web/dist-demo`. It answers the CRM's requests from `apps/web/src/demo/demo-data.json`; refresh that file from a running server with `node apps/web/scripts/capture-demo-data.mjs`. In this copy any email and password sign in, changes stay in the browser tab, and Claude is off.
 
@@ -226,46 +217,41 @@ First deploy a version that supports the keyring while keeping the existing sing
 
 ## Architecture
 
-```
-Telegram / WhatsApp / Instagram ──► channel webhook (business id) ─┐
-Web CRM (Vite, ES modules) ──────► REST API, session cookie ───────┤  Express 5 + TypeScript
-                                   ◄── SSE events (own business) ──┤
-                                                                   ├─► services (booking, conversations)
-                                   AI runner ──────────────────────┤      └─► repositories ─► PostgreSQL 16
-                                   (Claude | offline)              ┘          schema per business
-```
+![Architecture](docs/diagrams/architecture.png)
 
 ```
 apps/
-  api/                 Express API, AI engines, Telegram adapter
-    src/
-      ai/              runner, Claude tool loop, offline NLU engine, tools, context
-      auth/            accounts, sessions, password reset, Google sign-in
-      channels/        telegram.ts
-      db/              pool (schema per request), migrations runner, demo seed, reset
-      domain/          pure logic: free slots, prepayment rule, types
-      integrations/    Integrations page: catalogue, connect, test, per-business bots
-      repositories/    SQL per table
-      routes/          HTTP + zod validation
-      services/        booking, conversation and reminder workflows (transactions)
-      tenancy/         which business a request belongs to
-    test/unit          60 tests, no database
-    test/integration   111 tests on a real PostgreSQL
-  web/
-    app.html           the CRM (13 pages), live updates over SSE
-db/migrations/core     001_accounts.sql: businesses, users, sessions, password resets (schema public)
-db/migrations/tenant   001_init.sql … 006_reminders.sql: the CRM tables, applied to every business schema
-site/                  browser-only demo published to GitHub Pages
-render.yaml            one-click deploy of the full system to Render
-tests/load/            autocannon load test
-docs/                  architecture, database, test report, screenshots
+  api/src/
+    ai/              AI runner, Claude and Gemini tool loops, offline rule engine, the 7 CRM tools
+    ai-data/         AI memory served from the CRM's own database (/ai-data)
+    auth/            accounts, sessions, password reset, Google sign-in, roles, Team and roles
+    channels/        Telegram adapter, WhatsApp and Instagram webhooks
+    db/              pool (one schema per request), migrations runner, demo seed, reset
+    domain/          pure logic: free slots, prepayment rule, types
+    integrations/    Integrations page: catalogue, connect, test, key encryption
+    realtime/        live updates over SSE
+    repositories/    SQL per table
+    routes/          HTTP + zod validation
+    services/        booking, conversation and reminder workflows (transactions)
+    tenancy/         which business a request belongs to
+  api/test/          unit tests (no database) and integration tests on a real PostgreSQL
+  web/               landing (index.html), the CRM (app.html, src/pages), i18n, browser demo
+  voronix-ai/        our own intent model and its API
+  meta-bridge/       WhatsApp and Instagram bridge
+  data-server/       AI data server
+db/migrations/       core/ shared tables (schema public), tenant/ CRM tables of every business
+seed/                demo data
+tests/load/          autocannon load test
+docs/                project documents, diagrams, screenshots, architecture, database, testing
 ```
 
 More: [architecture](docs/architecture.md) · [database](docs/database.md) · [testing](docs/testing.md)
 
 ## Database
 
-![ERD](docs/images/erd.png)
+![ER diagram](docs/diagrams/er-diagram.png)
+
+The 11 core tables with primary and foreign keys, read from the real migrations. The older full ERD is kept at [docs/images/erd.png](docs/images/erd.png).
 
 Rules the database enforces itself, so neither the AI nor a person can break them:
 
@@ -278,23 +264,17 @@ Rules the database enforces itself, so neither the AI nor a person can break the
 ## Tests
 
 ```bash
-npm test                 # 203 tests: 181 for the API (unit + integration, needs PostgreSQL, uses crm_test), 22 for the web import
+npm test                 # 353 tests (needs PostgreSQL; uses the database crm_test)
 npm run db:seed && npm start & npm run test:load
 ```
 
-| Suite | Tests | Result |
-|---|---|---|
-| Unit: scheduling, pricing, message understanding, Teach the AI, log redaction, settings | 60 | passed |
-| Integration: database rules | 20 | passed |
-| Integration: REST API | 25 | passed |
-| Integration: accounts, password reset, Google sign-in | 19 | passed |
-| Integration: separate businesses, time zones, currencies | 13 | passed |
-| Integration: AI chat funnel and Teach the AI | 12 | passed |
-| Integration: Integrations page, webhooks, calendar feed | 11 | passed |
-| Integration: visit reminders | 5 | passed |
-| Integration: web pages | 6 | passed |
-| Integration: data import | 10 | passed |
-| Web: import readers and parsers | 22 | passed |
+| Package | What it checks | Tests | Result |
+|---|---|---|---|
+| `apps/api` | unit tests (free slots, prepayment rule, message understanding, roles, payment signatures, spam, WhatsApp sending, key encryption) and integration tests on PostgreSQL 16 (database rules, REST API, accounts, separate businesses, AI chat funnel, integrations, reminders, import, Team and roles) | 294 | passed |
+| `apps/web` | import readers and parsers | 22 | passed |
+| `apps/voronix-ai` | intent model and its API | 37 | passed |
+
+The same tests run in GitHub Actions on every pull request.
 
 Load test (single Node process, laptop-class container, 50 connections, 0 errors; it signs in as the demo owner first):
 
@@ -309,8 +289,9 @@ Load test (single Node process, laptop-class container, 50 connections, 0 errors
 
 | | |
 |---|---|
-| ![Dashboard](docs/images/dashboard.png) | ![Getting started](docs/images/getting-started.png) |
-| ![Calendar](docs/images/calendar.png) | ![Analytics](docs/images/analytics.png) |
+| ![Dashboard](docs/screenshots/dashboard.jpg) | ![Calendar](docs/screenshots/calendar.jpg) |
+| ![Sales funnel](docs/screenshots/sales-funnel.jpg) | ![Analytics](docs/screenshots/analytics.jpg) |
+| ![AI knowledge base](docs/screenshots/ai-knowledge-base.jpg) | ![Integrations](docs/screenshots/integrations.jpg) |
 
 ## Team
 
