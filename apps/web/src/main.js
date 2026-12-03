@@ -68,15 +68,32 @@ function setAccount(me) {
 async function signedIn() {
   // A password reset link always opens the reset form, even in a browser that is signed in.
   if (location.hash.startsWith("#reset=") || location.hash.startsWith("#verify=")) return showAuth();
+  // A browser that was not signed in last time gets the sign-in form at once,
+  // while the server is still asked (a sleeping server can take a while).
+  let signedBefore = false;
+  try { signedBefore = localStorage.getItem("vx-signed-in") === "1"; } catch { /* storage can be off */ }
+  const form = signedBefore ? null : showAuth();
   try {
-    return await api.get("/auth/me");
+    const me = await api.get("/auth/me");
+    if (form) {
+      // Signed in after all (for example storage was cleared): drop the form.
+      document.querySelector(".auth")?.remove();
+      document.title = "VoroniX";
+    }
+    return me;
   } catch (e) {
     if (e.status === 401) {
       remember(false);
-      return showAuth();
+      return form ?? showAuth();
     }
     throw e;
   }
+}
+
+/** Shows the CRM once its first page is drawn, so nothing pops in piece by piece. */
+function reveal() {
+  document.getElementById("vxBoot")?.remove();
+  $("#app").hidden = false;
 }
 
 /** boot.js reads this before the page paints, to show the right background while the app starts. */
@@ -100,20 +117,20 @@ async function boot() {
     return;
   }
   remember(true);
-  document.getElementById("vxBoot")?.remove();
-  $("#app").hidden = false;
   setAccount(me);
   initChrome();
   try {
     await loadAll();
   } catch (e) {
     $("#view").innerHTML = `<div class="empty"><b>Cannot reach the server</b>${esc(e.message)}. Please try again in a minute.</div>`;
+    reveal();
     return;
   }
   const h = location.hash.slice(1);
   if (canSee(h)) ui.route = h;
   else if (h) history.replaceState(null, "", location.pathname);
   render();
+  reveal();
 
   subscribe(
     async (e) => {
