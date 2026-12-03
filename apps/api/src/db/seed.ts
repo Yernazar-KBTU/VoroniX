@@ -260,6 +260,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     const existing = await pool.query<{ business_id: string }>(`SELECT business_id FROM public.users WHERE email = $1`, [email]);
     let businessId = existing.rows[0]?.business_id;
     if (!businessId) businessId = (await createAccount({ ...DEMO_BUSINESS, business_name: DEMO_BUSINESS.name, business_type: DEMO_BUSINESS.type, full_name: "Demo Owner", email, password })).business.id;
+    // A demo login is a known test address: mark it verified, or sign-in refuses it since email verification (core/003).
+    await pool.query(`UPDATE public.users SET email_verified_at = COALESCE(email_verified_at, now()) WHERE email = $1`, [email]);
     const { findTenant } = await import("../tenancy/tenants.js");
     const tenant = (await findTenant(businessId))!;
     const counts = await withTenant(tenant, () => seedDemo(pool));
