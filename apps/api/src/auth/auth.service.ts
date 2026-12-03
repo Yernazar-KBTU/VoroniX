@@ -18,7 +18,7 @@ const VERIFY_MINUTES = 24 * 60;
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 export const normEmail = (e: string) => e.trim().toLowerCase();
-const newToken = () => randomBytes(32).toString("base64url");
+export const newToken = () => randomBytes(32).toString("base64url");
 
 /** Reads one cookie from the Cookie header without a cookie-parser dependency. */
 export function readCookie(header: string | undefined, name: string): string | null {
@@ -51,7 +51,7 @@ const loginFailures = new Limiter(10);
 const resetRequests = new Limiter(5);
 const signupRequests = new Limiter(5);
 
-async function startSession(res: Response, userId: string, remember: boolean, userAgent: string) {
+export async function startSession(res: Response, userId: string, remember: boolean, userAgent: string) {
   const token = newToken();
   const days = remember ? LONG_DAYS : SHORT_DAYS;
   await repo.insertSession(pool, { token_hash: sha256(token), user_id: userId, days, user_agent: userAgent });
