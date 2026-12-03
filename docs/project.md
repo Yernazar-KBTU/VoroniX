@@ -72,3 +72,16 @@ File: [`docs/diagrams/er-diagram.png`](diagrams/er-diagram.png) · vector: [`er-
 ![Architecture](diagrams/architecture.png)
 
 File: [`docs/diagrams/architecture.png`](diagrams/architecture.png) · more detail in [architecture.md](architecture.md) and [database.md](database.md).
+
+## 9. Requirements traceability
+
+| Requirement | How it is met | Proof |
+|---|---|---|
+| FR-01 messages from three messengers | `POST /api/channels/:business/:messenger/inbound`, Telegram bot adapter | `ai-flow.test.ts`, `tenancy.test.ts` |
+| FR-02 answers from the database | 7 CRM tools; the AI never runs SQL itself | `ai-flow.test.ts` |
+| FR-03 booking and payment | EXCLUDE constraint, payment transaction | `database.test.ts`, `api.test.ts` |
+| NFR-01 reply within 5 s | every AI run logged in `ai_runs` with latency | p95 188 ms under load (rule engine) |
+| Business-specific AI | “Teach the AI”: paste promotions, rules, a slogan; the AI sorts them into knowledge entries and settings in the database and uses them in replies | `teach.test.ts`, `ai-flow.test.ts` |
+| Import any data | Excel, CSV, Word, JSON, text and tables pasted from Excel or Google Sheets are read in the browser into services, staff with working days and hours, clients, business settings and knowledge for the AI; PDF files and photos are read by Claude. The owner checks a preview, and everything is saved in one transaction | `import.test.js`, `import.test.ts` |
+| BR-01 no invented prices | prices come from `services`, unknown services are refused | `ai-flow.test.ts` |
+| Separate data per business | one PostgreSQL schema per business, queries without a business fail | `tenancy.test.ts` |
