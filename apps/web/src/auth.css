@@ -116,11 +116,10 @@
 @media (prefers-reduced-motion:reduce){.auth *{transition:none!important}}
 .auth-go-link{display:flex;align-items:center;justify-content:center;text-decoration:none!important;color:#07223d!important;box-sizing:border-box}
 
-/* First appearance: the card and the name rise in softly over the photo. */
-@keyframes vx-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-.auth.auth-enter .auth-brand{animation:vx-in .5s cubic-bezier(.2,.7,.2,1) both}
-.auth.auth-enter .auth-panel{animation:vx-in .5s .06s cubic-bezier(.2,.7,.2,1) both}
-.auth.auth-enter .auth-foot{animation:vx-in .5s .12s cubic-bezier(.2,.7,.2,1) both}
+/* First appearance: the photo is already there; the name, the card and the
+   footer fade in together over it, without moving (about half a second). */
+@keyframes vx-in{from{opacity:0}to{opacity:1}}
+.auth.auth-enter .auth-brand,.auth.auth-enter .auth-panel,.auth.auth-enter .auth-foot{animation:vx-in .55s cubic-bezier(.25,.1,.25,1) .05s both}
 /* The CRM fades in as a whole once its first page is ready. */
 @keyframes vx-fade{from{opacity:0}to{opacity:1}}
 .app:not([hidden]){animation:vx-fade .35s ease both}
