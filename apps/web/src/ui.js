@@ -28,6 +28,7 @@ const ICONS = {
   database: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
   business:
     '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 7.5 19.4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3.6 14H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 7.5l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 10 3.6V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>',
+  team: '<circle cx="8" cy="8" r="3.2"/><circle cx="16.5" cy="9" r="2.6"/><path d="M2.5 20c0-3.3 2.5-5.6 5.5-5.6s5.5 2.3 5.5 5.6M14 14.6c.8-.4 1.6-.6 2.5-.6 2.6 0 5 2 5 5"/><path d="m18.5 3.2.6 1.2 1.3.2-.9.9.2 1.3-1.2-.6-1.2.6.2-1.3-.9-.9 1.3-.2z"/>',
   integrations: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
 };
 export const icon = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
@@ -36,14 +37,15 @@ export const icon = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="current
 const NAV = [
   ["Work", [["dashboard", "Dashboard"], ["inbox", "Chats"], ["pipeline", "Sales funnel"], ["calendar", "Calendar"], ["clients", "Clients"]]],
   ["Business", [["services", "Services"], ["staff", "Staff"], ["payments", "Payments"]]],
-  ["AI and tools", [["knowledge", "AI knowledge base"], ["analytics", "Analytics"], ["database", "Database"], ["integrations", "Integrations"], ["business", "Business setup"]]],
+  ["AI and tools", [["knowledge", "AI knowledge base"], ["analytics", "Analytics"], ["database", "Database"], ["integrations", "Integrations"], ["team", "Team and roles"], ["business", "Business setup"]]],
 ];
 const LABEL = Object.fromEntries(NAV.flatMap(([, items]) => items));
 /** Shorter names for the top-bar tabs, where space is tight. */
-const TAB = { business: "Setup", knowledge: "Knowledge base" };
+const TAB = { business: "Setup", knowledge: "Knowledge base", team: "Team" };
 
-/** The database page exists only where the server allows the SQL console (teaching setups). */
-export const canSee = (route) => Boolean(PAGES[route]) && (route !== "database" || Boolean(meta.features?.sql_console));
+/** The database page exists only where the server allows the SQL console (teaching setups); the team page is for owners. */
+export const canSee = (route) =>
+  Boolean(PAGES[route]) && (route !== "database" || Boolean(meta.features?.sql_console)) && (route !== "team" || meta.user?.role === "owner");
 
 export function go(r) {
   if (location.hash !== "#" + r) location.hash = r;

@@ -98,6 +98,20 @@
     return JSON.parse(JSON.stringify(x));
   }
 
+  /** Team and roles in the demo: the owner plus three sample people, kept in the tab like every other change. */
+  function teamOf(data, s) {
+    if (!s.team) {
+      var me = meFor(data, s).user;
+      s.team = [
+        { id: me.id, email: me.email, full_name: me.full_name, role: "owner", master_id: null, created_at: "2026-10-29 10:00", last_login_at: "2026-12-03 09:12", status: "active" },
+        { id: "8d1f6c1e-0a51-4d1c-9a6a-2f1d7a3b0c01", email: "aigerim@barberista.kz", full_name: "Aigerim S.", role: "admin", master_id: null, created_at: "2026-11-02 12:30", last_login_at: "2026-12-03 10:05", status: "active" },
+        { id: "8d1f6c1e-0a51-4d1c-9a6a-2f1d7a3b0c02", email: "accounts@barberista.kz", full_name: "Saule M.", role: "accountant", master_id: null, created_at: "2026-11-10 15:00", last_login_at: "2026-12-01 18:40", status: "active" },
+        { id: "8d1f6c1e-0a51-4d1c-9a6a-2f1d7a3b0c03", email: "timur@barberista.kz", full_name: "Timur B.", role: "master", master_id: "MS-01", created_at: "2026-11-20 11:15", last_login_at: null, status: "invited" },
+      ];
+    }
+    return s.team;
+  }
+
   function meFor(data, s) {
     var me = copy(data[s.kind].me);
     if (s.kind === "fresh") {
@@ -324,6 +338,7 @@
     if (!s) return reply(401, { error: "unauthorized", message: "Please sign in." });
 
     if (method === "GET") {
+      if (path === "/team") return reply(200, { me: meFor(data, s).user.id, roles: ["owner", "admin", "accountant", "master"], members: copy(teamOf(data, s)) });
       if (path === "/auth/me") return reply(200, meFor(data, s));
       if (path === "/bootstrap") return reply(200, bootstrapFor(data, s));
       if (path === "/integrations") return reply(200, copy(data[s.kind].integrations));
@@ -331,6 +346,30 @@
       if (path === "/analytics/no-shows") return reply(200, noShows(data, s, query.get("month")));
       if (COLLECTION[path]) return reply(200, bootstrapFor(data, s)[COLLECTION[path]]);
       return reply(404, { error: "not_found", message: "Not available in the demo." });
+    }
+    if (method === "POST" && path === "/team" && body) {
+      var tm = teamOf(data, s);
+      if (tm.some(function (m) { return m.email === String(body.email).toLowerCase(); })) return reply(409, { error: "email_taken", message: "This email already has a VoroniX account." });
+      if (body.role === "master" && !body.master_id) return reply(400, { error: "master_required", message: "Pick the staff card this person works as." });
+      var nm = { id: "demo-" + Date.now(), email: String(body.email).toLowerCase(), full_name: body.full_name, role: body.role, master_id: body.role === "master" ? body.master_id : null, created_at: new Date().toISOString().slice(0, 16).replace("T", " "), last_login_at: null, status: "invited" };
+      tm.push(nm);
+      writeSession(s);
+      return reply(201, nm);
+    }
+    var tmId = /^\/team\/([^/]+)$/.exec(path);
+    if (tmId && (method === "PATCH" || method === "DELETE")) {
+      var list = teamOf(data, s);
+      var found = list.filter(function (m) { return m.id === tmId[1]; })[0];
+      if (!found) return reply(404, { error: "not_found", message: "Team member not found" });
+      if (found.id === meFor(data, s).user.id) return reply(400, { error: "own_role", message: "You cannot change your own role. Ask another owner." });
+      if (method === "DELETE") s.team = list.filter(function (m) { return m.id !== found.id; });
+      else {
+        if (body.role === "master" && !body.master_id) return reply(400, { error: "master_required", message: "Pick the staff card this person works as." });
+        found.role = body.role;
+        found.master_id = body.role === "master" ? body.master_id : null;
+      }
+      writeSession(s);
+      return reply(method === "DELETE" ? 204 : 200, method === "DELETE" ? undefined : found);
     }
     if (method === "POST" && path === "/ai/teach") return reply(200, organise(body && body.text));
     if (method === "POST" && path === "/import" && body) return reply(200, importRows(data, s, body));
