@@ -106,7 +106,10 @@ export async function createAccount(input: NewAccount): Promise<{ user: repo.Use
 }
 
 export async function register(input: NewAccount & { password: string }, ip: string): Promise<void> {
-  if (!config.SMTP_ENABLED) throw new HttpError(503, "Email verification is not configured. Please try again later.", "email_unavailable");
+  // A real server needs a way to deliver the verification link (SMTP or Resend).
+  // In development and tests the link goes to the local outbox instead.
+  if (config.NODE_ENV === "production" && !config.SMTP_ENABLED && !config.RESEND_API_KEY)
+    throw new HttpError(503, "Email verification is not configured. Please try again later.", "email_unavailable");
   if (signupRequests.blocked(ip)) throw new HttpError(429, "Too many sign-up requests. Try again in 15 minutes.", "too_many_attempts");
   signupRequests.hit(ip);
   const email = normEmail(input.email);
