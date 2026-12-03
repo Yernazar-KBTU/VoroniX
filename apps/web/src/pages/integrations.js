@@ -13,6 +13,7 @@ const LOGO = {
   whatsapp: ["linear-gradient(160deg,#3ccf6e,#1ea952)", GLYPH.WhatsApp],
   instagram: ["radial-gradient(circle at 28% 108%,#fdd36b 0,#f58a3a 28%,#e1306c 56%,#b0329e 78%,#6a4bd6 100%)", GLYPH.Instagram],
   claude: ["linear-gradient(160deg,#df8a66,#c4633f)", '<path d="M12 3.5v17M3.5 12h17M6 6l12 12M18 6 6 18"/>'],
+  gemini: ["linear-gradient(145deg,#4285f4,#8b6df5 55%,#34a853)", '<path d="M12 2.5c1.3 4.9 4.6 8.2 9.5 9.5-4.9 1.3-8.2 4.6-9.5 9.5-1.3-4.9-4.6-8.2-9.5-9.5 4.9-1.3 8.2-4.6 9.5-9.5Z"/>'],
   kaspi: ["linear-gradient(160deg,#f5574a,#d92f22)", '<rect x="3.5" y="6" width="17" height="12" rx="2.5"/><path d="M3.5 10h17M7 14.5h4"/>'],
   google_calendar: ["linear-gradient(160deg,#5a95f5,#2f6fdf)", '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 9.5h16M8.5 3.5v3M15.5 3.5v3"/><path d="M8.5 13h1.5M12 13h1.5M8.5 16.5h1.5M12 16.5h1.5" stroke-width="2.2"/>'],
   webhook: ["linear-gradient(160deg,#7f73ff,#5b4ce0)", '<circle cx="6.5" cy="16.5" r="2.5"/><circle cx="17.5" cy="16.5" r="2.5"/><circle cx="12" cy="6.5" r="2.5"/><path d="m10.8 8.7-3 5.4M13.2 8.7l3 5.4M9 16.5h6"/>'],

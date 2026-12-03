@@ -26,7 +26,7 @@ export interface BusinessSettings {
   prepay_min_price: number;
   autopilot: boolean;
   /** Who answers the chats: our own VoroniX AI or Claude. */
-  ai_engine?: "voronix" | "claude" | "voronixai";
+    ai_engine?: "voronix" | "claude" | "gemini" | "voronixai";
 }
 
 export interface Service {

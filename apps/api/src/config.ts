@@ -22,6 +22,8 @@ const Env = z.object({
   ANTHROPIC_API_KEY: z.string().optional(),
   AI_ENGINE: z.enum(["auto", "claude", "offline"]).default("auto"),
   AI_MODEL: z.string().default("claude-opus-5-5"),
+  GEMINI_MODEL: z.string().default("gemini-4-hydrogen"),
+  GEMINI_FALLBACK_MODEL: z.string().default("gemini-3.8-flash"),
   AI_EFFORT: z.enum(["low", "medium", "high", "xhigh", "max"]).default("low"),
   AI_MAX_TOOL_ROUNDS: z.coerce.number().int().min(1).max(20).default(8),
 

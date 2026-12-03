@@ -2,7 +2,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { config } from "../config.js";
 import { pool } from "../db/pool.js";
 import { catalogText, knowledgeText, loadSnapshot, type CrmSnapshot } from "./context.js";
-import { claudeKey, getEngine } from "./runner.js";
+import { claudeKey, engineFor, geminiKey } from "./runner.js";
+import { createGeminiInteraction, geminiInteractionText } from "../lib/gemini-api.js";
 
 /**
  * "Test the AI" on the knowledge base page: one question, answered only from
@@ -10,7 +11,8 @@ import { claudeKey, getEngine } from "./runner.js";
  */
 export async function askKnowledge(question: string): Promise<{ answer: string; engine: string; source?: string }> {
   const snap = await loadSnapshot(pool);
-  if (getEngine().name.startsWith("claude")) {
+  const engine = await engineFor();
+  if (engine.name.startsWith("claude")) {
     const client = new Anthropic({ apiKey: claudeKey() });
     const res = await client.beta.messages.create({
       model: config.AI_MODEL,
@@ -22,7 +24,15 @@ export async function askKnowledge(question: string): Promise<{ answer: string; 
       messages: [{ role: "user", content: question }],
     });
     const text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
-    return { answer: text || "(no answer)", engine: getEngine().name };
+    return { answer: text || "(no answer)", engine: engine.name };
+  }
+  if (engine.name.startsWith("gemini")) {
+    const response = await createGeminiInteraction(geminiKey()!, {
+      input: question,
+      system_instruction: `You are the AI administrator of ${snap.biz.name}. Answer the client question using ONLY the data below. If the answer is not in the data, say you would hand it to the administrator. Reply in the client's language, 1-4 sentences, no markdown.\n\nSERVICES:\n${catalogText(snap)}\n\nKNOWLEDGE BASE:\n${knowledgeText(snap)}`,
+      store: false,
+    });
+    return { answer: geminiInteractionText(response) || "(no answer)", engine: engine.name };
   }
   return offlineAnswer(question, snap);
 }
