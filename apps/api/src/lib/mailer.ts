@@ -15,6 +15,8 @@ export const outbox: Mail[] = [];
 /** Sends through SMTP when configured, otherwise Resend, otherwise the dev outbox. */
 export const mailer = {
   async send(m: Mail): Promise<void> {
+    // Accounts made by phone sign-in carry a reserved address that must never be mailed.
+    if (/\.invalid$/i.test(m.to)) return;
     if (config.SMTP_ENABLED) {
       const transport = nodemailer.createTransport({
         host: config.SMTP_HOST,

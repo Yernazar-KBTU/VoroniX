@@ -162,3 +162,33 @@ export async function useReset(db: Db, tokenHash: string): Promise<string | null
 export async function resetIsLive(db: Db, tokenHash: string): Promise<boolean> {
   return (await db.query(`SELECT 1 FROM public.password_resets WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()`, [tokenHash])).rowCount === 1;
 }
+
+/* Sign-in with Apple, Microsoft or a phone number (table user_identities). */
+export type IdentityProvider = "apple" | "microsoft" | "phone";
+
+export async function findUserByIdentity(db: Db, provider: IdentityProvider, subject: string): Promise<User | null> {
+  return (
+    (await db.query<User>(`SELECT ${USER} FROM public.user_identities i JOIN public.users u ON u.user_id = i.user_id WHERE i.provider = $1 AND i.subject = $2`, [provider, subject]))
+      .rows[0] ?? null
+  );
+}
+
+export async function linkIdentity(db: Db, userId: string, provider: IdentityProvider, subject: string): Promise<void> {
+  await db.query(`INSERT INTO public.user_identities (provider, subject, user_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, [provider, subject, userId]);
+}
+
+export async function markEmailVerified(db: Db, userId: string): Promise<void> {
+  await db.query(`UPDATE public.users SET email_verified_at = COALESCE(email_verified_at, now()) WHERE user_id = $1`, [userId]);
+}
+
+/** Same rule as linkGoogle: an unproven password account loses its password and sessions when a provider proves the email. */
+export async function linkIdentityToEmailOwner(db: Db, userId: string, provider: IdentityProvider, subject: string, wasVerified: boolean): Promise<void> {
+  if (!wasVerified) await db.query(`DELETE FROM public.sessions WHERE user_id = $1`, [userId]);
+  await db.query(
+    `UPDATE public.users SET email_verified_at = COALESCE(email_verified_at, now()),
+            password_hash = CASE WHEN $2::boolean THEN password_hash END
+      WHERE user_id = $1`,
+    [userId, wasVerified],
+  );
+  await linkIdentity(db, userId, provider, subject);
+}

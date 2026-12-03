@@ -14,6 +14,17 @@ const ERRORS = {
   google_cancelled: "Google sign-in was cancelled.",
   google_unverified: "This Google account has no verified email address.",
   google_off: "Google sign-in is not available yet. Use your email instead.",
+  apple_failed: "Apple sign-in did not finish. Please try again.",
+  apple_cancelled: "Apple sign-in was cancelled.",
+  apple_off: "Apple sign-in is not available yet. Use your email instead.",
+  microsoft_failed: "Microsoft sign-in did not finish. Please try again.",
+  microsoft_cancelled: "Microsoft sign-in was cancelled.",
+  microsoft_off: "Microsoft sign-in is not available yet. Use your email instead.",
+  microsoft_email_taken: "An account with this email already exists. Sign in with your password first.",
+  telegram_off: "Telegram sign-in is not available yet. Use your email instead.",
+  apple_no_email: "Apple did not share an email address. Try again and allow sharing your email.",
+  microsoft_no_email: "This Microsoft account has no email address. Use your email instead.",
+  provider_unverified: "This account has no verified email address.",
   email_unavailable: "Email verification is temporarily unavailable. Please try again later.",
   email_send_failed: "We could not send the verification email. Check your address and try again.",
   verification_link_invalid: "This verification link has expired or was already used. Please sign up again.",
@@ -41,11 +52,21 @@ const BRAND = `<section class="auth-brand">
 
 const GOOGLE_G = `<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`;
 
-// Shown only when the server has Google keys (GET /auth/config says so), under the main button.
-function googleBlock(cfg) {
-  if (!cfg.google) return "";
-  return `<div class="auth-or"><span>or</span></div><button type="button" class="auth-google" data-google>${GOOGLE_G}<span>Continue with Google</span></button>`;
-}
+const APPLE = `<svg width="17" height="17" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M16.37 1.43c0 1.14-.49 2.27-1.18 3.08-.74.9-1.99 1.57-2.99 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.57-2.27 1.21-2.98.8-.94 2.14-1.64 3.25-1.68.03.13.05.28.05.43zm4.56 15.71c-.03.07-.46 1.58-1.52 3.12-.94 1.34-1.94 2.71-3.43 2.71-1.52 0-1.9-.88-3.63-.88-1.7 0-2.3.91-3.67.91-1.38 0-2.33-1.26-3.43-2.8-1.29-1.82-2.32-4.63-2.32-7.28 0-4.28 2.8-6.55 5.55-6.55 1.45 0 2.68.95 3.6.95.87 0 2.22-1.01 3.9-1.01.61 0 2.89.06 4.37 2.19-.13.09-2.38 1.37-2.38 4.19 0 3.26 2.85 4.42 2.96 4.45z"/></svg>`;
+const MICROSOFT = `<svg width="16" height="16" viewBox="0 0 22 22" aria-hidden="true"><rect width="10" height="10" fill="#F25022"/><rect x="12" width="10" height="10" fill="#7FBA00"/><rect y="12" width="10" height="10" fill="#00A4EF"/><rect x="12" y="12" width="10" height="10" fill="#FFB900"/></svg>`;
+const PHONE = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18h3"/></svg>`;
+
+// Other ways in, under the main button. Each one goes to the server, which
+// answers "not available yet" until that provider's keys are set.
+const providersBlock = () => `<div class="auth-or"><span>or</span></div>
+  <div class="auth-alt">
+    <div class="auth-alt3">
+      <button type="button" class="auth-google" data-provider="google">${GOOGLE_G}<span>Google</span></button>
+      <button type="button" class="auth-google" data-provider="apple">${APPLE}<span>Apple</span></button>
+      <button type="button" class="auth-google" data-provider="microsoft">${MICROSOFT}<span>Microsoft</span></button>
+    </div>
+    <button type="button" class="auth-google" data-mode-btn="phone">${PHONE}<span>Continue with phone number</span></button>
+  </div>`;
 
 const pwField = (id, label, auto) => `<div class="auth-f"><label for="${id}">${label}</label><div class="auth-pw"><input id="${id}" type="password" autocomplete="${auto}" placeholder="${auto === "new-password" ? "At least 8 characters" : "Your password"}" ${auto === "new-password" ? 'minlength="8"' : ""} required></div></div>`;
 
@@ -57,7 +78,7 @@ const FORMS = {
   <div class="auth-f"><label for="a_email">Work email</label><input id="a_email" type="email" autocomplete="email" placeholder="name@company.com" required autofocus></div>
   ${pwField("a_pw", `<span class="auth-lab">Password<a data-mode="forgot" href="#forgot">Forgot password?</a></span>`, "current-password")}
   <button class="auth-go" type="submit">Sign in</button>
-  ${googleBlock(cfg)}
+  ${providersBlock()}
   <p class="auth-switch">New to VoroniX? <a data-mode="register" href="#signup">Create an account</a></p>
 </form>`,
 
@@ -69,8 +90,42 @@ const FORMS = {
   <div class="auth-f"><label for="a_email">Work email</label><input id="a_email" type="email" autocomplete="email" placeholder="name@company.com" required></div>
   ${pwField("a_pw", "Password", "new-password")}
   <button class="auth-go" type="submit">Create account</button>
-  ${googleBlock(cfg)}
+  ${providersBlock()}
+  <p class="auth-terms">By creating an account you agree to the <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>.</p>
   <p class="auth-switch">Already have an account? <a data-mode="login" href="#signin">Sign in</a></p>
+</form>`,
+
+  // Our Telegram bot (free) when it is set up, SMS codes when a gateway is set up; with neither, the SMS form answers "not available yet".
+  phone: (cfg) => {
+    const sms = cfg.phone || !cfg.telegram;
+    return `<form class="auth-card" id="authForm" data-mode="phone" novalidate>
+  <h2>Continue with phone</h2>
+  <p class="sub">${cfg.telegram ? "Confirm your number in our Telegram bot. It is free and takes a few seconds." : "We will text you a 6-digit code."}</p>
+  <div class="auth-err" id="authErr" role="alert"></div>
+  ${cfg.telegram ? `<button class="auth-go" type="button" data-telegram>Continue in Telegram</button>` : ""}
+  ${cfg.telegram && sms ? `<div class="auth-or"><span>or get a code by SMS</span></div>` : ""}
+  ${sms ? `<div class="auth-f"><label for="a_phone">Phone number</label><input id="a_phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="+1 555 123 4567" required${cfg.telegram ? "" : " autofocus"}></div>
+  <button class="${cfg.telegram ? "auth-google" : "auth-go"}" type="submit">Send code</button>` : ""}
+  <p class="auth-switch"><a data-mode="login" href="#signin">Back to sign in</a></p>
+</form>`;
+  },
+
+  tg_wait: (_cfg, url) => `<div class="auth-card" id="authForm" data-mode="tg_wait">
+  <h2>Confirm in Telegram</h2>
+  <p class="sub">In the VoroniX bot, press <b>Start</b>, then <b>Share my phone number</b>. This page signs you in by itself.</p>
+  <div class="auth-err" id="authErr" role="alert"></div>
+  <a class="auth-go auth-go-link" href="${esc(url)}" target="_blank" rel="noopener">Open Telegram</a>
+  <p class="auth-switch"><a data-mode="phone" href="#phone">Back</a></p>
+</div>`,
+
+  phone_code: (_cfg, phone) => `<form class="auth-card" id="authForm" data-mode="phone_code" novalidate>
+  <h2>Enter the code</h2>
+  <p class="sub">We sent a 6-digit code to <b>${esc(phone)}</b>.</p>
+  <div class="auth-err" id="authErr" role="alert"></div>
+  <input type="hidden" id="a_phone" value="${esc(phone)}">
+  <div class="auth-f"><label for="a_code">Code</label><input id="a_code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required autofocus></div>
+  <button class="auth-go" type="submit">Continue</button>
+  <p class="auth-switch"><a data-mode="phone" href="#phone">Use another number</a></p>
 </form>`,
 
   forgot: () => `<form class="auth-card" id="authForm" data-mode="forgot" novalidate>
@@ -123,11 +178,12 @@ function fromHash() {
   if (h.startsWith("verify=")) return { mode: "verifying", token: h.slice(7) };
   if (h === "signup") return { mode: "register" };
   if (h === "forgot") return { mode: "forgot" };
+  if (h === "phone") return { mode: "phone" };
   const err = /error=(\w+)/.exec(h)?.[1];
   return { mode: "login", error: err ? (ERRORS[err] ?? "Sign-in did not finish. Please try again.") : null };
 }
 
-const HASH = { login: "#signin", register: "#signup", forgot: "#forgot" };
+const HASH = { login: "#signin", register: "#signup", forgot: "#forgot", phone: "#phone" };
 
 export function showAuth() {
   return new Promise((resolve) => {
@@ -145,7 +201,7 @@ export function showAuth() {
       const help = cfg.support_email ? `<a href="mailto:${esc(cfg.support_email)}">Help</a>` : "";
       root.innerHTML = `<div class="auth-bg" aria-hidden="true"></div>
         <main class="auth-main">${BRAND}<div class="auth-panel">${FORMS[mode](cfg, extra)}</div></main>
-        <footer class="auth-foot">${GLOBE}${languageControl(true)}${help}<span class="auth-grow"></span><span class="auth-copy">© ${new Date().getFullYear()} VoroniX</span></footer>`;
+        <footer class="auth-foot">${GLOBE}${languageControl(true)}<a href="/privacy">Privacy Policy</a><a href="/terms">Terms</a>${help}<span class="auth-grow"></span><span class="auth-copy">© ${new Date().getFullYear()} VoroniX</span></footer>`;
       localize(root);
       initLanguageControl(root);
       root.querySelector("[autofocus]")?.focus();
@@ -201,10 +257,14 @@ export function showAuth() {
         switchTo(sw.dataset.mode || sw.dataset.modeBtn);
         return;
       }
-      if (e.target.closest("[data-google]")) {
+      if (e.target.closest("[data-telegram]")) {
+        telegram();
+        return;
+      }
+      const provider = e.target.closest("[data-provider]")?.dataset.provider;
+      if (provider) {
         const tz = guessTimezone();
-        const currency = guessCurrency(tz);
-        location.href = `/api/auth/google/start?${new URLSearchParams({ tz, currency })}`;
+        location.href = `/api/auth/${provider}/start?${new URLSearchParams({ tz, currency: guessCurrency(tz) })}`;
         return;
       }
       const eye = e.target.closest("[data-pw]");
@@ -219,6 +279,27 @@ export function showAuth() {
     root.addEventListener("input", (e) => {
       e.target.removeAttribute("aria-invalid");
     });
+
+    // Telegram: open the bot at once (a window opened later would be blocked), then ask the server every 2 seconds.
+    const telegram = async () => {
+      const win = window.open("", "_blank");
+      try {
+        const tz = guessTimezone();
+        const { token: tg, url } = await api.post("/auth/telegram/start", { timezone: tz, currency: guessCurrency(tz) });
+        if (win) win.location.href = url;
+        draw("tg_wait", url);
+        const until = Date.now() + 10 * 60_000;
+        while (root.isConnected && root.querySelector("#authForm")?.dataset.mode === "tg_wait" && Date.now() < until) {
+          await new Promise((r) => setTimeout(r, 2000));
+          const out = await api.post("/auth/telegram/poll", { token: tg }).catch((ex) => (ex.status ? Promise.reject(ex) : { done: false }));
+          if (out.done) return done(out);
+        }
+      } catch (ex) {
+        win?.close();
+        draw("phone");
+        showError(ex.status ? ex.message : "Cannot reach the server. Check your connection and try again.");
+      }
+    };
 
     const done = (out) => {
       root.remove();
@@ -245,7 +326,9 @@ export function showAuth() {
       err.classList.remove("on");
 
       if (mode === "register" && !v("a_name")) return fail("Enter your name.", "a_name");
-      if (mode !== "reset" && !/^\S+@\S+\.\S+$/.test(v("a_email"))) return fail("Enter a valid email address.", "a_email");
+      if (mode === "phone" && !/^\+?[\d\s()-]{7,20}$/.test(v("a_phone"))) return fail("Enter your phone number with the country code, for example +1 555 123 4567.", "a_phone");
+      if (mode === "phone_code" && !/^\d{6}$/.test(v("a_code"))) return fail("Enter the 6-digit code.", "a_code");
+      if (mode !== "reset" && mode !== "phone" && mode !== "phone_code" && !/^\S+@\S+\.\S+$/.test(v("a_email"))) return fail("Enter a valid email address.", "a_email");
       const pw = root.querySelector("#a_pw")?.value ?? "";
       if (mode === "login" && !pw) return fail("Enter your password.", "a_pw");
       if ((mode === "register" || mode === "reset") && pw.length < 8) return fail("Use at least 8 characters for the password.", "a_pw");
@@ -254,9 +337,15 @@ export function showAuth() {
       const btn = form.querySelector(".auth-go");
       const label = btn.textContent;
       btn.disabled = true;
-      btn.textContent = { login: "Signing in…", register: "Sending verification…", forgot: "Sending…", reset: "Saving…" }[mode];
+      btn.textContent = { login: "Signing in…", register: "Sending verification…", forgot: "Sending…", reset: "Saving…", phone: "Sending…", phone_code: "Checking…" }[mode];
       try {
-        if (mode === "login") done(await api.post("/auth/login", { email: v("a_email"), password: pw, remember: true }));
+        if (mode === "phone") {
+          await api.post("/auth/phone/start", { phone: v("a_phone") });
+          draw("phone_code", v("a_phone"));
+        } else if (mode === "phone_code") {
+          const tz = guessTimezone();
+          done(await api.post("/auth/phone/verify", { phone: v("a_phone"), code: v("a_code"), timezone: tz, currency: guessCurrency(tz) }));
+        } else if (mode === "login") done(await api.post("/auth/login", { email: v("a_email"), password: pw, remember: true }));
         else if (mode === "register") {
           const tz = guessTimezone();
           // The workspace is named after the person; they can rename it in Settings.
