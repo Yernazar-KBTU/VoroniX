@@ -1,0 +1,277 @@
+{
+  "_about": "Demo data for the VoroniX barbershop Barberista. Read by apps/api/src/db/seed.ts (npm run db:seed). Visits, payments and chats are generated from it with a fixed random seed, relative to today. Names and phones are invented.",
+  "business": {
+    "name": "Barberista",
+    "type": "Barbershop",
+    "city": "Almaty",
+    "country": "KZ",
+    "timezone": "Asia/Almaty",
+    "currency": "KZT",
+    "languages": "Russian, Kazakh, English"
+  },
+  "services": [
+    {
+      "code": "HC-01",
+      "name": "Мужская стрижка",
+      "duration_min": 60,
+      "price_kzt": 7000,
+      "category": "Haircut"
+    },
+    {
+      "code": "HC-02",
+      "name": "Стрижка машинкой",
+      "duration_min": 30,
+      "price_kzt": 4000,
+      "category": "Haircut"
+    },
+    {
+      "code": "KD-03",
+      "name": "Детская стрижка",
+      "duration_min": 45,
+      "price_kzt": 5000,
+      "category": "Haircut"
+    },
+    {
+      "code": "BD-04",
+      "name": "Оформление бороды",
+      "duration_min": 45,
+      "price_kzt": 5000,
+      "category": "Beard"
+    },
+    {
+      "code": "CB-05",
+      "name": "Стрижка и борода",
+      "duration_min": 90,
+      "price_kzt": 11000,
+      "category": "Combo"
+    },
+    {
+      "code": "SH-06",
+      "name": "Королевское бритьё",
+      "duration_min": 45,
+      "price_kzt": 6000,
+      "category": "Shave"
+    },
+    {
+      "code": "VP-07",
+      "name": "VIP-ритуал",
+      "duration_min": 150,
+      "price_kzt": 22000,
+      "category": "Combo"
+    },
+    {
+      "code": "CM-08",
+      "name": "Камуфляж седины",
+      "duration_min": 30,
+      "price_kzt": 5000,
+      "category": "Colour"
+    }
+  ],
+  "masters": [
+    {
+      "id": "MS-01",
+      "full_name": "Тимур Б.",
+      "specialization": "Старший барбер",
+      "work_start": "10:00",
+      "work_end": "21:00",
+      "work_days": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "MS-02",
+      "full_name": "Арман К.",
+      "specialization": "Барбер",
+      "work_start": "10:00",
+      "work_end": "21:00",
+      "work_days": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "MS-03",
+      "full_name": "Данияр С.",
+      "specialization": "Барбер",
+      "work_start": "12:00",
+      "work_end": "21:00",
+      "work_days": [
+        0,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "MS-04",
+      "full_name": "Ержан М.",
+      "specialization": "Мастер бритья",
+      "work_start": "10:00",
+      "work_end": "19:00",
+      "work_days": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    }
+  ],
+  "master_services": [
+    {
+      "master_id": "MS-01",
+      "service_code": "HC-01",
+      "skill_level": "Senior"
+    },
+    {
+      "master_id": "MS-01",
+      "service_code": "BD-04",
+      "skill_level": "Senior"
+    },
+    {
+      "master_id": "MS-01",
+      "service_code": "CB-05",
+      "skill_level": "Senior"
+    },
+    {
+      "master_id": "MS-01",
+      "service_code": "VP-07",
+      "skill_level": "Senior"
+    },
+    {
+      "master_id": "MS-01",
+      "service_code": "CM-08",
+      "skill_level": "Senior"
+    },
+    {
+      "master_id": "MS-02",
+      "service_code": "HC-01",
+      "skill_level": "Senior"
+    },
+    {
+      "master_id": "MS-02",
+      "service_code": "HC-02",
+      "skill_level": "Senior"
+    },
+    {
+      "master_id": "MS-02",
+      "service_code": "KD-03",
+      "skill_level": "Senior"
+    },
+    {
+      "master_id": "MS-02",
+      "service_code": "CB-05",
+      "skill_level": "Junior"
+    },
+    {
+      "master_id": "MS-03",
+      "service_code": "HC-01",
+      "skill_level": "Junior"
+    },
+    {
+      "master_id": "MS-03",
+      "service_code": "HC-02",
+      "skill_level": "Senior"
+    },
+    {
+      "master_id": "MS-03",
+      "service_code": "BD-04",
+      "skill_level": "Senior"
+    },
+    {
+      "master_id": "MS-03",
+      "service_code": "KD-03",
+      "skill_level": "Junior"
+    },
+    {
+      "master_id": "MS-04",
+      "service_code": "SH-06",
+      "skill_level": "Senior"
+    },
+    {
+      "master_id": "MS-04",
+      "service_code": "BD-04",
+      "skill_level": "Senior"
+    },
+    {
+      "master_id": "MS-04",
+      "service_code": "VP-07",
+      "skill_level": "Junior"
+    }
+  ],
+  "client_names": [
+    "Арман Т.",
+    "Бекзат Т.",
+    "Сауле М.",
+    "Аслан Н.",
+    "Данияр Ж.",
+    "Ерлан С.",
+    "Камал Б.",
+    "Марат О.",
+    "Нурлан А.",
+    "Азамат Т.",
+    "Галым Е.",
+    "Жандос У.",
+    "Даулет К.",
+    "Темирлан Р.",
+    "Айнур С.",
+    "Мирас Д.",
+    "Ерлан Б.",
+    "Алибек И.",
+    "Санжар Л.",
+    "Руслан П.",
+    "Айдос Ф.",
+    "Тимур Ж.",
+    "Батыр В.",
+    "Асет Г.",
+    "Бауыржан М.",
+    "Жан Ю.",
+    "Ислам Т.",
+    "Диас Р.",
+    "Кайрат С.",
+    "Мади Н."
+  ],
+  "knowledge": [
+    {
+      "title": "О барбершопе",
+      "category": "Общее",
+      "content": "Barberista, ул. Панфилова 98 (демо-адрес). Работаем каждый день 10:00–21:00. Парковка у входа на 4 машины. Оплата: Kaspi QR, карта, наличные. Без записи примем, если барбер свободен, но вечером лучше записаться."
+    },
+    {
+      "title": "Правило предоплаты",
+      "category": "Правила",
+      "content": "Для услуг от 20 000 ₸ (VIP-ритуал) нужна предоплата 30% по ссылке. Запись подтверждается после предоплаты. Правило введено после отчёта по неявкам за октябрь: у VIP-ритуала было 25% неявок."
+    },
+    {
+      "title": "Отмена и опоздание",
+      "category": "Правила",
+      "content": "Отменить или перенести визит можно бесплатно за 3 часа. Предоплата возвращается, если отмена больше чем за 24 часа. Если клиент опаздывает больше чем на 15 минут, барбер может сократить услугу или перенести её."
+    },
+    {
+      "title": "Доплаты",
+      "category": "Цены",
+      "content": "Длинные волосы (ниже ушей) к мужской стрижке: +2 000 ₸. Борода длиннее 5 см: +1 000 ₸ к оформлению бороды. Камуфляж седины можно добавить к любой стрижке за 5 000 ₸."
+    },
+    {
+      "title": "Акции",
+      "category": "Цены",
+      "content": "Каждая 6-я стрижка бесплатно (карта лояльности в CRM). Папа и сын: скидка 15% на детскую стрижку, если записаться вместе с мужской стрижкой. День рождения: скидка 10% на одну услугу в течение 7 дней, нужно показать удостоверение. Другие скидки обещать нельзя."
+    },
+    {
+      "title": "Частые вопросы",
+      "category": "FAQ",
+      "content": "Детей стрижём с 4 лет. Работаем на косметике Reuzel и Layrite, горячее полотенце к каждому бритью. Кофе, чай и PlayStation бесплатно, пока вы ждёте. Фейд лучше освежать раз в 2–3 недели."
+    }
+  ]
+}

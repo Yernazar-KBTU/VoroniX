@@ -1,10 +1,83 @@
 # VoroniX
 
-**AI CRM for appointment businesses.** An AI administrator and CRM for salons, barbershops, clinics, studios and any business that works by appointment.
-Clients write in **Telegram, WhatsApp or Instagram**. The AI answers **only from the CRM database**: real services, real prices, real free time. It books the visit, sends a prepayment link and moves the deal through the sales funnel. Complaints go to a human.
-Many businesses share one server, and each one has its own separate data, time zone and currency.
+| | |
+|---|---|
+| **Lecture time** | LECTURE_TIME |
+| **Group** | GROUP_NAME |
+| **Team number** | TEAM_NUMBER |
+| **Project name** | VoroniX: AI CRM for appointment businesses |
+| **Course** | Basics of Information Systems, Fall 2026, End-term |
 
-![Chat: the AI books a visit and takes a prepayment](docs/images/chat_paid.png)
+| Student ID | GitHub | My contribution |
+|---|---|---|
+| 24B031629 | [@Yernazar-KBTU](https://github.com/Yernazar-KBTU) | Development lead: backend API, AI administrator and its 7 CRM tools, web CRM, accounts and sign-in, schema per business, data import, Team and roles admin panel, VoroniX AI integration |
+| 24B031683 | [@kamilabalabatyr](https://github.com/kamilabalabatyr) | Database and AI data: the data server `apps/data-server` (AI memory in the CRM's PostgreSQL), one client across many messengers, CRM cancellations reaching the AI |
+| 24B032088 | [@alussena](https://github.com/alussena) | Security of data and payments: roles (RBAC), refund workflow, idempotency keys, signed payment webhook, audit log and paid-payment guard |
+| 24B031610 | [@Inzhu1](https://github.com/Inzhu1) | Integrations: Meta WhatsApp webhook with signature check, WhatsApp replies through the Cloud API, spam funnel stage, hand-over rules, rating after a visit |
+| 24B030282 | [@AskarovaAkbota](https://github.com/AskarovaAkbota) | System design: ERD v2 and demo logic map (`docs/`), the Meta bridge for WhatsApp and Instagram (`apps/meta-bridge`) with media processing |
+| 24B031931 | [@nanimopopo](https://github.com/nanimopopo) | Security and localization: encryption and rotation of integration keys, email verification at sign-up, interface localization |
+
+Each line links to commits made from that member's own account: [contributors](https://github.com/Yernazar-KBTU/VoroniX/graphs/contributors).
+
+## What the system does
+
+**VoroniX is an AI CRM for salons, barbershops, clinics, studios and any business that works by appointment.** Clients write in **Telegram, WhatsApp or Instagram**. The AI administrator answers **only from the CRM database** (real services, real prices, real free time), books the visit, sends a prepayment link and moves the deal through the sales funnel. Complaints go to a person. The staff work in one web CRM: chats, sales funnel, calendar, clients, services, staff, payments, AI knowledge base, analytics, integrations and the Team and roles admin panel. Many businesses share one server, and each one has its own separate data, time zone and currency.
+
+Project documents (aim, objectives, competitors, SWOT, use-case and ER diagrams): **[docs/project.md](docs/project.md)** · AI use: **[AI_USAGE.md](AI_USAGE.md)**
+
+## How to run it
+
+You need **Node.js 20+** and **PostgreSQL 16** (or Docker).
+
+```bash
+git clone https://github.com/Yernazar-KBTU/VoroniX.git && cd VoroniX
+cp .env.example .env              # only DATABASE_URL is required; demo values work locally
+npm install
+npm run db:migrate                # shared tables + one schema per business
+npm run db:seed                   # demo barbershop from seed/barberista.json
+npm run build && npm start        # http://localhost:3000/app
+```
+
+With Docker instead: `docker compose up --build`, then `docker compose exec app node apps/api/dist/db/seed.js`.
+
+**Demo login (owner, sees the admin panel):** `demo@voronix.dev` / `demo-password`. These are demo values from `seed/`, not real passwords. Other roles: in **Team and roles** add a person as Administrator, Accountant or Master; they get an email link to set their own password (without SMTP the email is printed in the server log).
+
+Tests: `npm test` (needs PostgreSQL; uses the database `crm_test`). No server at all: the [GitHub Pages demo](https://Yernazar-KBTU.github.io/VoroniX/) runs the CRM in the browser with any email and password.
+
+## Demo components
+
+| Component | Status | What is done | Code |
+|---|---|---|---|
+| **5 or more functions** | Works | 1. AI answers and books in chats · 2. calendar: click a free time to book, click a visit to change it · 3. sales funnel with drag and drop · 4. clients, services and staff · 5. payments with prepayment links and refunds · 6. AI knowledge base and "Teach the AI" · 7. import from Excel, CSV, Word · 8. analytics (no-shows, revenue, AI reply time) · 9. visit reminders | [`apps/api/src/routes`](apps/api/src/routes), [`apps/web/src/pages`](apps/web/src/pages) |
+| **Multi-language** | Works | Whole interface in English, Russian and Kazakh (switch in the top bar, saved per browser); the AI also answers clients in Kazakh, Russian and English | [`apps/web/src/i18n.js`](apps/web/src/i18n.js) |
+| **Search** | Works | Search box in the top bar finds clients by name, phone or ID and opens the filtered client list | [`apps/web/src/ui.js`](apps/web/src/ui.js), [`apps/web/src/pages/lists.js`](apps/web/src/pages/lists.js) |
+| **Admin panel** | Works | **Team and roles** (owner only): add people with a role (owner, admin, accountant, master), change roles, remove access; checked on the server (`users:manage`) and written to the audit log. Plus Business setup, Integrations and the read-only SQL console | [`apps/web/src/pages/team.js`](apps/web/src/pages/team.js), [`apps/api/src/auth/team.ts`](apps/api/src/auth/team.ts), [`team.test.ts`](apps/api/test/integration/team.test.ts) |
+
+| | |
+|---|---|
+| ![Chats: the AI books and takes a prepayment](docs/screenshots/chats.jpg) | ![Team and roles admin panel](docs/screenshots/admin-team-roles.jpg) |
+| ![Search](docs/screenshots/search.jpg) | ![Interface in Russian](docs/screenshots/language-russian.jpg) |
+
+## Project structure
+
+| Path | What it is |
+|---|---|
+| `apps/api/src/` | **Backend source** (Express 5, TypeScript): routes, auth and roles, services, AI engine, repositories |
+| `apps/web/src/` | **Frontend source** (Vite, ES modules): the CRM pages, i18n, browser demo |
+| `apps/voronix-ai/src/` | Our own intent model VoroniX AI |
+| `apps/meta-bridge/src/` | WhatsApp and Instagram bridge (Akbota) |
+| `apps/data-server/src/` | AI data server (Kamila) |
+| `db/migrations/` | SQL migrations: `core/` shared tables, `tenant/` tables of every business |
+| `seed/` | Demo data (`barberista.json`) |
+| `docs/` | Project documents, diagrams, screenshots, architecture, database, testing |
+| `.env.example` | Every setting with empty or demo values; the real `.env` is in `.gitignore` |
+| `AI_USAGE.md` | Which AI tools we used and how we checked them |
+
+The code of each app lives in its own `src/` folder, because the project is an npm workspace with several services.
+
+---
+
+## Requirements
 
 | Requirement | How it is met | Proof |
 |---|---|---|
@@ -232,9 +305,6 @@ Load test (single Node process, laptop-class container, 50 connections, 0 errors
 
 ## Team
 
-- **Yernazar Altynbekov** ([@Yernazar-KBTU](https://github.com/Yernazar-KBTU)): Project Lead
-- **Kamila Balabatyr** ([@kamilabalabatyr](https://github.com/kamilabalabatyr)): Co-founder
-
-Basics of Information Systems, Fall 2026. Balabatyr Kamila, Ussenbayeva Alua, Aitakhyn Inzhu, Askarova Akbota, Altynbekov Yernazar, Nurzhanov Amirkhan.
+See the table at the top: student IDs, GitHub accounts and contributions. Roles and code ownership: [docs/team.md](docs/team.md).
 
 MIT License.

@@ -6,6 +6,18 @@ import { migrate } from "./migrate.js";
 import { pool, tx } from "./pool.js";
 import { withTenant, type Tenant } from "../tenancy/context.js";
 import { openBusiness } from "../tenancy/tenants.js";
+import { readFileSync } from "node:fs";
+
+/** The demo data lives in seed/barberista.json at the repository root (same path from src/db and dist/db). */
+interface DemoSeed {
+  services: { code: string; name: string; duration_min: number; price_kzt: number; category: string }[];
+  masters: { id: string; full_name: string; specialization: string; work_start: string; work_end: string; work_days: number[] }[];
+  master_services: { master_id: string; service_code: string; skill_level: string }[];
+  client_names: string[];
+  knowledge: { title: string; category: string; content: string }[];
+}
+const SEED_FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../seed/barberista.json");
+const DEMO: DemoSeed = JSON.parse(readFileSync(SEED_FILE, "utf8"));
 
 /**
  * Demo barbershop "Barberista": 8 services, 4 barbers, 30 clients,
@@ -20,31 +32,12 @@ export async function seedDemo(db: pg.Pool = pool, today = wallClock()): Promise
   let r = 7;
   const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280;
 
-  const services: [string, string, number, number, string][] = [
-    ["HC-01", "Мужская стрижка", 60, 7000, "Haircut"],
-    ["HC-02", "Стрижка машинкой", 30, 4000, "Haircut"],
-    ["KD-03", "Детская стрижка", 45, 5000, "Haircut"],
-    ["BD-04", "Оформление бороды", 45, 5000, "Beard"],
-    ["CB-05", "Стрижка и борода", 90, 11000, "Combo"],
-    ["SH-06", "Королевское бритьё", 45, 6000, "Shave"],
-    ["VP-07", "VIP-ритуал", 150, 22000, "Combo"],
-    ["CM-08", "Камуфляж седины", 30, 5000, "Colour"],
-  ];
+  const services: [string, string, number, number, string][] = DEMO.services.map((s) => [s.code, s.name, s.duration_min, s.price_kzt, s.category]);
   const duration = Object.fromEntries(services.map((s) => [s[0], s[2]]));
   const price = Object.fromEntries(services.map((s) => [s[0], s[3]]));
-  const masters: [string, string, string, string, string, number[]][] = [
-    ["MS-01", "Тимур Б.", "Старший барбер", "10:00", "21:00", [1, 2, 3, 4, 5, 6]],
-    ["MS-02", "Арман К.", "Барбер", "10:00", "21:00", [1, 2, 3, 4, 5, 6]],
-    ["MS-03", "Данияр С.", "Барбер", "12:00", "21:00", [0, 2, 3, 4, 5, 6]],
-    ["MS-04", "Ержан М.", "Мастер бритья", "10:00", "19:00", [1, 2, 3, 4, 5]],
-  ];
-  const links: [string, string, string][] = [
-    ["MS-01", "HC-01", "Senior"], ["MS-01", "BD-04", "Senior"], ["MS-01", "CB-05", "Senior"], ["MS-01", "VP-07", "Senior"], ["MS-01", "CM-08", "Senior"],
-    ["MS-02", "HC-01", "Senior"], ["MS-02", "HC-02", "Senior"], ["MS-02", "KD-03", "Senior"], ["MS-02", "CB-05", "Junior"],
-    ["MS-03", "HC-01", "Junior"], ["MS-03", "HC-02", "Senior"], ["MS-03", "BD-04", "Senior"], ["MS-03", "KD-03", "Junior"],
-    ["MS-04", "SH-06", "Senior"], ["MS-04", "BD-04", "Senior"], ["MS-04", "VP-07", "Junior"],
-  ];
-  const names = ["Арман Т.", "Бекзат Т.", "Сауле М.", "Аслан Н.", "Данияр Ж.", "Ерлан С.", "Камал Б.", "Марат О.", "Нурлан А.", "Азамат Т.", "Галым Е.", "Жандос У.", "Даулет К.", "Темирлан Р.", "Айнур С.", "Мирас Д.", "Ерлан Б.", "Алибек И.", "Санжар Л.", "Руслан П.", "Айдос Ф.", "Тимур Ж.", "Батыр В.", "Асет Г.", "Бауыржан М.", "Жан Ю.", "Ислам Т.", "Диас Р.", "Кайрат С.", "Мади Н."];
+  const masters: [string, string, string, string, string, number[]][] = DEMO.masters.map((m) => [m.id, m.full_name, m.specialization, m.work_start, m.work_end, m.work_days]);
+  const links: [string, string, string][] = DEMO.master_services.map((l) => [l.master_id, l.service_code, l.skill_level]);
+  const names = DEMO.client_names;
   const MSG = ["WhatsApp", "Telegram", "Instagram"] as const;
 
   const clients = names.map((n, i) => ({
@@ -178,14 +171,7 @@ export async function seedDemo(db: pg.Pool = pool, today = wallClock()): Promise
     },
   ] as const;
 
-  const kb: [string, string, string][] = [
-    ["О барбершопе", "Общее", "Barberista, ул. Панфилова 98 (демо-адрес). Работаем каждый день 10:00–21:00. Парковка у входа на 4 машины. Оплата: Kaspi QR, карта, наличные. Без записи примем, если барбер свободен, но вечером лучше записаться."],
-    ["Правило предоплаты", "Правила", "Для услуг от 20 000 ₸ (VIP-ритуал) нужна предоплата 30% по ссылке. Запись подтверждается после предоплаты. Правило введено после отчёта по неявкам за октябрь: у VIP-ритуала было 25% неявок."],
-    ["Отмена и опоздание", "Правила", "Отменить или перенести визит можно бесплатно за 3 часа. Предоплата возвращается, если отмена больше чем за 24 часа. Если клиент опаздывает больше чем на 15 минут, барбер может сократить услугу или перенести её."],
-    ["Доплаты", "Цены", "Длинные волосы (ниже ушей) к мужской стрижке: +2 000 ₸. Борода длиннее 5 см: +1 000 ₸ к оформлению бороды. Камуфляж седины можно добавить к любой стрижке за 5 000 ₸."],
-    ["Акции", "Цены", "Каждая 6-я стрижка бесплатно (карта лояльности в CRM). Папа и сын: скидка 15% на детскую стрижку, если записаться вместе с мужской стрижкой. День рождения: скидка 10% на одну услугу в течение 7 дней, нужно показать удостоверение. Другие скидки обещать нельзя."],
-    ["Частые вопросы", "FAQ", "Детей стрижём с 4 лет. Работаем на косметике Reuzel и Layrite, горячее полотенце к каждому бритью. Кофе, чай и PlayStation бесплатно, пока вы ждёте. Фейд лучше освежать раз в 2–3 недели."],
-  ];
+  const kb: [string, string, string][] = DEMO.knowledge.map((k) => [k.title, k.category, k.content]);
 
   await tx(async (c) => {
     await c.query(`TRUNCATE ai_runs, messages, conversations, payment_events, payment_requests, payment_refunds, payments, appointments, master_accounts, master_services, masters,
