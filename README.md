@@ -4,7 +4,7 @@
 |---|---|
 | **Lecture time** | LECTURE_TIME |
 | **Group** | GROUP_NAME |
-| **Team number** | TEAM_NUMBER |
+| **Team number** | 1 (topic: CRM for Small Business) |
 | **Project name** | VoroniX: AI CRM for appointment businesses |
 | **Course** | Basics of Information Systems, Fall 2026, End-term |
 
