@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" style="background:#0a3f52">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,13 +7,25 @@
   <meta name="description" content="VoroniX workspace: chats, bookings, clients and the AI administrator in one place.">
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#06162f">
+  <script src="/boot.js"></script>
+  <!-- Until the app knows whether you are signed in, only the sign-in photo shows: never a flash of the CRM. -->
+  <style>.vx-boot{position:fixed;inset:0;pointer-events:none;
+  background:linear-gradient(100deg,rgba(2,18,34,.58) 0%,rgba(2,18,34,.28) 45%,rgba(2,18,34,.16) 100%),
+    linear-gradient(0deg,rgba(2,18,34,.5) 0%,rgba(2,18,34,0) 22%),
+    url("/auth-sea-2880.jpg") 30% 50%/cover no-repeat,
+    url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAAYACADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCxDJpk8gadwrdwRkVX1TTtH1LV7Wzkul84rywUnK4wOe2OvSsjT1W4uVSSXYnOWPPTt9aZpKS3XiKDUIx9ntRJsMjNgv8A7IHvVTta6OGhKbb5jP1XTLvTrpkuNu8PjqCzAfTt06VSmncHJwF7pwM+1d34g+0ah4jt9Lnt1ktflKNt+Yr/ABcnn16Vx/iW2S21K4ghtYoII5WCFASeD0JJrHlTZ320uXI2hc7XbCkHOBgkelSzrIbdHs5UAtlyqFcgn29+lFFaWtocFNu9zpfD07z2MYvbZ1LzeZGSSPLIAz74Pp3rA1/wrdRWkl/bXonikkZ1jY4ZgeeB3PJ4ooqVo7HendXZ/9k=") 30% 50%/cover no-repeat #0a3f52}
+/* Very large screens get the original 4000 px photo. A tiny blurred copy shows while it loads. */
+@media (min-width:1921px){.vx-boot{background-image:linear-gradient(100deg,rgba(2,18,34,.58) 0%,rgba(2,18,34,.28) 45%,rgba(2,18,34,.16) 100%),linear-gradient(0deg,rgba(2,18,34,.5) 0%,rgba(2,18,34,0) 22%),url("/auth-sea.jpg"),url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAAYACADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCxDJpk8gadwrdwRkVX1TTtH1LV7Wzkul84rywUnK4wOe2OvSsjT1W4uVSSXYnOWPPTt9aZpKS3XiKDUIx9ntRJsMjNgv8A7IHvVTta6OGhKbb5jP1XTLvTrpkuNu8PjqCzAfTt06VSmncHJwF7pwM+1d34g+0ah4jt9Lnt1ktflKNt+Yr/ABcnn16Vx/iW2S21K4ghtYoII5WCFASeD0JJrHlTZ320uXI2hc7XbCkHOBgkelSzrIbdHs5UAtlyqFcgn29+lFFaWtocFNu9zpfD07z2MYvbZ1LzeZGSSPLIAz74Pp3rA1/wrdRWkl/bXonikkZ1jY4ZgeeB3PJ4ooqVo7HendXZ/9k=")}}
+@media (max-width:760px){.vx-boot{background:linear-gradient(180deg,rgba(2,18,34,.55) 0%,rgba(2,18,34,.2) 40%,rgba(2,18,34,.45) 100%),url("/auth-sea-small.jpg") 30% 30%/cover no-repeat,url("data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAAYACADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCxDJpk8gadwrdwRkVX1TTtH1LV7Wzkul84rywUnK4wOe2OvSsjT1W4uVSSXYnOWPPTt9aZpKS3XiKDUIx9ntRJsMjNgv8A7IHvVTta6OGhKbb5jP1XTLvTrpkuNu8PjqCzAfTt06VSmncHJwF7pwM+1d34g+0ah4jt9Lnt1ktflKNt+Yr/ABcnn16Vx/iW2S21K4ghtYoII5WCFASeD0JJrHlTZ320uXI2hc7XbCkHOBgkelSzrIbdHs5UAtlyqFcgn29+lFFaWtocFNu9zpfD07z2MYvbZ1LzeZGSSPLIAz74Pp3rA1/wrdRWkl/bXonikkZ1jY4ZgeeB3PJ4ooqVo7HendXZ/9k=") 30% 30%/cover no-repeat #0a3f52}}
+.vx-in .vx-boot{background:#06162f url("/bg-ocean.jpg") center/cover}</style>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700&family=JetBrains+Mono:wght@400;600&display=swap">
 </head>
 <body>
-  <div class="app" id="app">
+  <div class="vx-boot" id="vxBoot" aria-hidden="true"></div>
+  <div class="app" id="app" hidden>
     <aside class="side" id="side" aria-label="Main menu">
       <div class="side-brand"><span id="sideLogo"></span><span class="biz"><b id="bizName">VoroniX</b><small id="bizMeta"></small></span></div>
       <nav class="rail" id="rail" aria-label="Sections"></nav>
