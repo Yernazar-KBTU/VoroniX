@@ -33,4 +33,4 @@ Count it yourself: `git log --format='%an | %(trailers:key=Co-Authored-By,valueo
 
 ## AI inside the product (runtime, not development)
 
-VoroniX answers clients with one of these engines, chosen per business in Business setup: Claude through the Anthropic API (only when a key is set), **VoroniX AI** (our own intent model in `apps/voronix-ai`, trained by the team on client phrases in Russian, Kazakh and English), or built-in rules that need no key. In every case the AI gets only the business's own data from the backend and can act only through the 7 CRM tools.
+VoroniX answers clients with one of these engines, chosen per business in Business setup: Claude through the Anthropic API or Gemini through the Google Gemini API (only when the business or server sets a key), **VoroniX AI** (our own intent model in `apps/voronix-ai`, trained by the team on client phrases in Russian, Kazakh and English), or built-in rules that need no key. In every case the AI gets only the business's own data from the backend and can act only through the 7 CRM tools.

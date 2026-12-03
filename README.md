@@ -15,7 +15,7 @@
 | 24B032088 | [@alussena](https://github.com/alussena) | Security of data and payments: roles (RBAC), refund workflow, idempotency keys, signed payment webhook, audit log and paid-payment guard |
 | 24B031610 | [@Inzhu1](https://github.com/Inzhu1) | Integrations: Meta WhatsApp webhook with signature check, WhatsApp replies through the Cloud API, spam funnel stage, hand-over rules, rating after a visit |
 | 24B030282 | [@AskarovaAkbota](https://github.com/AskarovaAkbota) | System design: ERD v2 and demo logic map (`docs/`), the Meta bridge for WhatsApp and Instagram (`apps/meta-bridge`) with media processing |
-| 24B031931 | [@nanimopopo](https://github.com/nanimopopo) | Security and localization: encryption and rotation of integration keys, email verification at sign-up, interface localization |
+| 24B031931 | [@nanimopopo](https://github.com/nanimopopo) | Security, localization and AI: encryption and rotation of integration keys, email verification at sign-up, interface localization, Gemini as an AI engine |
 
 Each line links to commits made from that member's own account: [contributors](https://github.com/Yernazar-KBTU/VoroniX/graphs/contributors).
 
