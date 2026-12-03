@@ -191,7 +191,7 @@ export function showAuth() {
     const root = document.createElement("div");
     root.className = "auth auth-enter";
     document.body.appendChild(root);
-    setTimeout(() => root.classList.remove("auth-enter"), 900); // later screens switch without the rise
+    setTimeout(() => root.classList.remove("auth-enter"), 1200); // later screens switch without the rise
     document.title = "Sign in · VoroniX";
 
     let cfg = { google: false, support_email: null };
