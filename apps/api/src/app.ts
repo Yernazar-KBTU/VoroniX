@@ -29,16 +29,18 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const WEB_DIST = process.env.WEB_DIST ?? path.resolve(here, "../../web/dist");
 
 /**
- * The web pages: the landing page at /, the CRM at /app (one page that routes
- * by #hash), /terms and /privacy. HTML is always revalidated so a new release
- * shows up at once; the hashed files in /assets are cached for a year.
+ * The web pages: the CRM at /app (one page that routes by #hash); / sends
+ * people straight to it. The old landing page, Terms and Privacy were removed
+ * and a new landing will be built from scratch. HTML is always revalidated so
+ * a new release shows up at once; the hashed files in /assets are cached for a year.
  */
 function serveWeb(app: express.Express) {
   const page = (name: string) => path.join(WEB_DIST, `${name}.html`);
   const fresh = (res: express.Response) => res.setHeader("Cache-Control", "no-cache");
+  app.get("/", (_req, res) => res.redirect(302, "/app"));
   app.use(
     express.static(WEB_DIST, {
-      index: "index.html",
+      index: false,
       extensions: ["html"],
       setHeaders: (res, file) => {
         if (file.endsWith(".html")) fresh(res);
@@ -51,10 +53,10 @@ function serveWeb(app: express.Express) {
     fresh(res);
     res.sendFile(page("app"));
   });
-  // Any other address: the landing page, with a 404 status for search engines.
+  // Any other address: the CRM, with a 404 status for search engines.
   app.get(/^\/(?!api\/).*/, (_req, res) => {
     fresh(res);
-    res.status(404).sendFile(page("index"));
+    res.status(404).sendFile(page("app"));
   });
 }
 

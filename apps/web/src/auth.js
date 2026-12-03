@@ -115,7 +115,6 @@ const FORMS = {
     <div class="auth-f"><label for="a_cur">Currency</label><select id="a_cur">${CURRENCIES.map((c) => `<option ${c === cur ? "selected" : ""}>${c}</option>`).join("")}</select></div>
   </div>
   <button class="auth-go" type="submit">Create account</button>
-  <p class="auth-legal">By creating an account you agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and the <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
   <p class="auth-switch">Already have an account? <a data-mode="login" href="#signin">Sign in</a></p>
 </form>`;
   },
@@ -203,7 +202,7 @@ export function showAuth() {
       const help = cfg.support_email ? `<a href="mailto:${esc(cfg.support_email)}">Help</a>` : "";
       root.innerHTML = `${ART}<header class="auth-top"><a href="/" class="auth-home" aria-label="VoroniX home">${logo(38)}</a>${languageControl()}${help}</header>
         <main class="auth-main">${HERO}<div class="auth-pair">${FORMS[mode](cfg, extra)}${GLASS}</div></main>
-        <footer class="auth-foot"><span>© ${new Date().getFullYear()} VoroniX</span><a href="/terms">Terms</a><a href="/privacy">Privacy</a>${help}</footer>`;
+        <footer class="auth-foot"><span>© ${new Date().getFullYear()} VoroniX</span>${help}</footer>`;
       localize(root);
       initLanguageControl(root);
       root.querySelector("[autofocus]")?.focus();

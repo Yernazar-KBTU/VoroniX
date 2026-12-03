@@ -23,7 +23,7 @@ Many businesses share one server, and each one has its own separate data, time z
 |---|---|---|
 | Demo in the browser | [GitHub Pages](https://Yernazar-KBTU.github.io/VoroniX/) | The whole CRM with the demo barbershop Barberista; changes stay in your tab, the AI is off |
 | Demo with the AI | [claude.ai](https://claude.ai/artifact/ADSNg68LNiherEJNbSeMdR) | Same CRM with a live AI administrator and a shared database |
-| Full system | [Deploy to Render](https://render.com/deploy?repo=https://github.com/Yernazar-KBTU/VoroniX) | Landing page, sign-up, the CRM and PostgreSQL from `render.yaml`, free plan. Keys are added later on the service's Environment page |
+| Full system | [Deploy to Render](https://render.com/deploy?repo=https://github.com/Yernazar-KBTU/VoroniX) | Sign-up, the CRM and PostgreSQL from `render.yaml`, free plan. Keys are added later on the service's Environment page |
 
 Render's free plan is for trying the system: the site sleeps after 15 minutes without visitors and takes about a minute to wake up, and the free database expires 30 days after it is created ([render.com/docs/free](https://render.com/docs/free)). Real clients need paid plans ([render.com/pricing](https://render.com/pricing)).
 
@@ -44,11 +44,10 @@ Columns are found by their headers in English, Russian or Kazakh (Name, Price, D
 
 | Address | What it is |
 |---|---|
-| `/` | Landing page for the link in an Instagram bio: what VoroniX does, how to start, FAQ |
+| `/` | Opens the CRM (`/app`) straight away |
 | `/app` | The CRM: sign in, sign up, “Forgot password?”, then the workspace |
-| `/terms`, `/privacy` | Terms of Service and Privacy Policy. Drafts: fill in the highlighted parts and have a lawyer check them before launch |
 
-![Landing page](docs/images/landing.png)
+The old landing page, Terms and Privacy were removed. A new landing page, with new Terms and Privacy, will be built from scratch.
 
 ## Accounts and businesses
 
@@ -146,7 +145,6 @@ First deploy a version that supports the keyring while keeping the existing sing
 
 ```
 Telegram / WhatsApp / Instagram ──► channel webhook (business id) ─┐
-Landing page, Terms, Privacy (static)                              │
 Web CRM (Vite, ES modules) ──────► REST API, session cookie ───────┤  Express 5 + TypeScript
                                    ◄── SSE events (own business) ──┤
                                                                    ├─► services (booking, conversations)
@@ -171,9 +169,7 @@ apps/
     test/unit          60 tests, no database
     test/integration   111 tests on a real PostgreSQL
   web/
-    index.html         landing page
     app.html           the CRM (13 pages), live updates over SSE
-    terms.html, privacy.html
 db/migrations/core     001_accounts.sql: businesses, users, sessions, password resets (schema public)
 db/migrations/tenant   001_init.sql … 006_reminders.sql: the CRM tables, applied to every business schema
 site/                  browser-only demo published to GitHub Pages

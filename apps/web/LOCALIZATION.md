@@ -20,8 +20,6 @@ catalog. Use the same translation for repeated interface terms throughout the
 CRM, and add translations for accessible labels and placeholders alongside
 visible labels.
 
-The catalogs cover the public landing page, sign-in flow, shared navigation,
-and interface copy across the CRM pages. The Terms and Privacy page bodies keep
-their published English legal wording; their navigation and page titles follow
-the selected language. Add page-specific copy to the same catalogs as each
+The catalogs cover the sign-in flow, shared navigation,
+and interface copy across the CRM pages. Add page-specific copy to the same catalogs as each
 page is localized; missing entries intentionally fall back to English.
