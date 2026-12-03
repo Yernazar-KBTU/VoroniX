@@ -2,23 +2,18 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
-// One page: the CRM (/app). The address / sends people straight to it.
-// The landing page, Terms and Privacy were removed; a new landing will be built from scratch.
-const PAGES = ["app"];
+// The landing page (/), the CRM (/app), and the Privacy Policy and Terms of Service.
+const PAGES = ["index", "app", "privacy", "terms"];
 const html = (name) => fileURLToPath(new URL(`./${name}.html`, import.meta.url));
 
-/** The same addresses in development as the API server serves: / goes to /app. */
+/** The same addresses in development as the API server serves: /app, /privacy and /terms without .html. */
 const cleanUrls = {
   name: "clean-urls",
   configureServer(server) {
     server.middlewares.use((req, res, next) => {
       const [path, query] = req.url.split("?");
-      if (path === "/") {
-        res.statusCode = 302;
-        res.setHeader("Location", "/app");
-        return res.end();
-      }
-      if (/^\/app\/?$/.test(path)) req.url = `/app.html${query ? `?${query}` : ""}`;
+      const page = /^\/(app|privacy|terms)\/?$/.exec(path)?.[1];
+      if (page) req.url = `/${page}.html${query ? `?${query}` : ""}`;
       next();
     });
   },
@@ -69,7 +64,8 @@ export default defineConfig(({ mode }) => {
       outDir: demo ? "dist-demo" : "dist",
       emptyOutDir: true,
       sourcemap: !demo,
-      rollupOptions: { input: Object.fromEntries(PAGES.map((p) => [p, html(p)])) },
+      // The demo copy has no landing: its index.html only opens the CRM.
+      rollupOptions: { input: Object.fromEntries((demo ? ["app"] : PAGES).map((p) => [p, html(p)])) },
     },
   };
 });

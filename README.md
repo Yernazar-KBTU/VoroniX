@@ -44,10 +44,11 @@ Columns are found by their headers in English, Russian or Kazakh (Name, Price, D
 
 | Address | What it is |
 |---|---|
-| `/` | Opens the CRM (`/app`) straight away |
+| `/` | The landing page |
 | `/app` | The CRM: sign in, sign up, “Forgot password?”, then the workspace |
+| `/privacy`, `/terms` | Privacy Policy and Terms of Service |
 
-The old landing page, Terms and Privacy were removed. A new landing page, with new Terms and Privacy, will be built from scratch.
+The landing page is at `/` (`apps/web/index.html`, styles and script in `apps/web/src/site/`), the CRM at `/app`, and the Privacy Policy and Terms of Service at `/privacy` and `/terms`.
 
 ## Accounts and businesses
 
