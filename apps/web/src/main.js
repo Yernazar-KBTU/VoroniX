@@ -59,6 +59,7 @@ function setAccount(me) {
   $("#acct").innerHTML = `<span class="avatar" aria-hidden="true">${esc(name.charAt(0).toUpperCase())}</span><span class="who"><b>${esc(name)}</b><small>${esc(me.user.email)}</small></span><button class="out" type="button" id="signOut" title="${t("Sign out")}" aria-label="${t("Sign out")}">${SIGN_OUT}</button>`;
   $("#signOut").addEventListener("click", async () => {
     await api.post("/auth/logout").catch(() => {});
+    remember(false);
     history.replaceState(null, "", "/app#signin");
     location.reload();
   });
@@ -70,9 +71,20 @@ async function signedIn() {
   try {
     return await api.get("/auth/me");
   } catch (e) {
-    if (e.status === 401) return showAuth();
+    if (e.status === 401) {
+      remember(false);
+      return showAuth();
+    }
     throw e;
   }
+}
+
+/** boot.js reads this before the page paints, to show the right background while the app starts. */
+function remember(signed) {
+  try {
+    if (signed) localStorage.setItem("vx-signed-in", "1");
+    else localStorage.removeItem("vx-signed-in");
+  } catch { /* storage can be off */ }
 }
 
 let dropped = false;
@@ -84,9 +96,12 @@ async function boot() {
   try {
     me = await signedIn();
   } catch (e) {
-    document.body.innerHTML = `<div class="empty"><b>Cannot reach the server</b>${esc(e.message)}</div>`;
+    document.body.innerHTML = `<div class="empty" style="position:relative;z-index:2"><b>Cannot reach the server</b>${esc(e.message)}</div>`;
     return;
   }
+  remember(true);
+  document.getElementById("vxBoot")?.remove();
+  $("#app").hidden = false;
   setAccount(me);
   initChrome();
   try {

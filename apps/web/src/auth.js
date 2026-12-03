@@ -112,7 +112,7 @@ const FORMS = {
 
   tg_wait: (_cfg, url) => `<div class="auth-card" id="authForm" data-mode="tg_wait">
   <h2>Confirm in Telegram</h2>
-  <p class="sub">In the VoroniX bot, press <b>Start</b>, then <b>Share my phone number</b>. This page signs you in by itself.</p>
+  <p class="sub">In the VoroniX bot, press Start, then Share my phone number. This page signs you in by itself.</p>
   <div class="auth-err" id="authErr" role="alert"></div>
   <a class="auth-go auth-go-link" href="${esc(url)}" target="_blank" rel="noopener">Open Telegram</a>
   <p class="auth-switch"><a data-mode="phone" href="#phone">Back</a></p>
@@ -204,6 +204,7 @@ export function showAuth() {
         <footer class="auth-foot">${GLOBE}${languageControl(true)}<a href="/privacy">Privacy Policy</a><a href="/terms">Terms</a>${help}<span class="auth-grow"></span><span class="auth-copy">© ${new Date().getFullYear()} VoroniX</span></footer>`;
       localize(root);
       initLanguageControl(root);
+      document.getElementById("vxBoot")?.remove(); // the card's own photo is the same picture
       root.querySelector("[autofocus]")?.focus();
     };
     const switchTo = (mode) => {
@@ -315,7 +316,7 @@ export function showAuth() {
       const v = (id) => (root.querySelector(`#${id}`)?.value ?? "").trim();
       const err = root.querySelector("#authErr");
       const fail = (msg, field) => {
-        err.textContent = msg;
+        err.textContent = t(msg);
         err.classList.add("on");
         if (field) {
           const el = root.querySelector(`#${field}`);
@@ -337,7 +338,7 @@ export function showAuth() {
       const btn = form.querySelector(".auth-go");
       const label = btn.textContent;
       btn.disabled = true;
-      btn.textContent = { login: "Signing in…", register: "Sending verification…", forgot: "Sending…", reset: "Saving…", phone: "Sending…", phone_code: "Checking…" }[mode];
+      btn.textContent = t({ login: "Signing in…", register: "Sending verification…", forgot: "Sending…", reset: "Saving…", phone: "Sending…", phone_code: "Checking…" }[mode]);
       try {
         if (mode === "phone") {
           await api.post("/auth/phone/start", { phone: v("a_phone") });
