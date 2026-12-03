@@ -29,15 +29,17 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const WEB_DIST = process.env.WEB_DIST ?? path.resolve(here, "../../web/dist");
 
 /**
- * The web pages: the CRM at /app (one page that routes by #hash); / sends
- * people straight to it. The old landing page, Terms and Privacy were removed
- * and a new landing will be built from scratch. HTML is always revalidated so
- * a new release shows up at once; the hashed files in /assets are cached for a year.
+ * The web pages: the landing page at /, the CRM at /app (one page that routes
+ * by #hash), and /privacy and /terms. HTML is always revalidated so a new
+ * release shows up at once; the hashed files in /assets are cached for a year.
  */
 function serveWeb(app: express.Express) {
   const page = (name: string) => path.join(WEB_DIST, `${name}.html`);
   const fresh = (res: express.Response) => res.setHeader("Cache-Control", "no-cache");
-  app.get("/", (_req, res) => res.redirect(302, "/app"));
+  app.get("/", (_req, res) => {
+    fresh(res);
+    res.sendFile(page("index"));
+  });
   app.use(
     express.static(WEB_DIST, {
       index: false,

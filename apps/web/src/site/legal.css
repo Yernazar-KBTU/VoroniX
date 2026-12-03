@@ -1,0 +1,26 @@
+/* Privacy Policy and Terms of Service: the landing page's colours, one readable column. */
+:root{--wallc:#0c1110;--ink:#e8ece9;--mute:#a9bab1;--line:rgba(229,228,227,.1);--foam:#e5e4e3;--surf:#131a17;--seafoam:#70ac9f;
+  --brand:linear-gradient(120deg,#177666 0%,#2c9c84 50%,#6cc6ab 100%);--body:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(55% 40% at 10% 0%,rgba(23,118,102,.28),transparent 70%),var(--wallc);background-attachment:fixed;color:var(--ink);font:16px/1.7 var(--body);-webkit-font-smoothing:antialiased}
+a{color:var(--seafoam)}
+.wrap{max-width:820px;margin:0 auto;padding:0 max(24px,env(safe-area-inset-left,0px))}
+.top{position:sticky;top:0;z-index:5;background:rgba(11,13,13,.7);backdrop-filter:blur(18px);border-bottom:1px solid var(--line)}
+.top .wrap{max-width:1200px;display:flex;align-items:center;gap:16px;height:64px}
+.logo{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:800;font-size:20px;margin-right:auto}
+.logo img{width:28px;height:28px;filter:brightness(0) invert(1)}
+.top a.back{color:var(--mute);text-decoration:none;font-weight:700;font-size:14px}
+.btn{display:inline-flex;align-items:center;height:40px;padding:0 16px;border-radius:11px;background:var(--brand);color:#fff;text-decoration:none;font-weight:700;font-size:14px}
+main{padding:64px 0 96px}
+h1{font-size:clamp(34px,5vw,48px);line-height:1.08;letter-spacing:-.03em;margin:0 0 8px;font-weight:800}
+.updated{color:var(--mute);font-size:14px}
+.note{margin:28px 0 8px;padding:14px 18px;border-radius:14px;background:rgba(208,170,100,.12);border:1px solid rgba(208,170,100,.3);color:#e8cc94;font-size:14.5px}
+article{margin-top:28px;padding:8px 36px 28px;border-radius:18px;background:var(--surf);border:1px solid var(--line)}
+h2{font-size:20px;letter-spacing:-.01em;margin:32px 0 8px;font-weight:800}
+p,li{color:#cfd8d3}
+ul{padding-left:20px}
+li{margin:4px 0}
+.foot{border-top:1px solid var(--line);padding:28px 0;color:var(--mute);font-size:14px}
+.foot .wrap{max-width:1200px;display:flex;flex-wrap:wrap;gap:20px;justify-content:space-between}
+.foot a{color:var(--mute);text-decoration:none;margin-right:18px}
+@media (max-width:620px){article{padding:4px 20px 20px}.top a.back{display:none}}
