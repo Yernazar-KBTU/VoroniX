@@ -6,7 +6,9 @@ import { badRequest, notFound } from "../lib/errors.js";
 import { logger } from "../lib/logger.js";
 import { bus, type BusEvent } from "../realtime/bus.js";
 import { deleteIntegration, getIntegration, listIntegrations, saveIntegration, type IntegrationRow } from "../repositories/integrations.repo.js";
-import { setBusinessKey } from "../ai/runner.js";
+import { getSettings, saveSettings } from "../repositories/settings.repo.js";
+import { setBusinessGeminiKey, setBusinessKey } from "../ai/runner.js";
+import { createGeminiInteraction, geminiInteractionText } from "../lib/gemini-api.js";
 import { startTelegram } from "../channels/telegram.js";
 import { requireTenant } from "../tenancy/context.js";
 import { forEachTenant } from "../tenancy/tenants.js";
@@ -38,6 +40,19 @@ export const deps = {
       return { ok: true, detail: `Claude (${config.AI_MODEL}) writes the replies` };
     } catch (e) {
       return { ok: false, detail: e instanceof Anthropic.AuthenticationError ? "The API key was not accepted" : (e as Error).message.slice(0, 200) };
+    }
+  },
+  async checkGemini(key: string): Promise<Check> {
+    try {
+      const response = await createGeminiInteraction(key, {
+        input: "Reply with exactly: Gemini API connection works.",
+        store: false,
+      });
+      const answer = geminiInteractionText(response);
+      if (!answer) return { ok: false, detail: "Google accepted the key but returned no test reply" };
+      return { ok: true, detail: `Live Gemini API reply received (${response.model ?? config.GEMINI_MODEL}): ${answer.slice(0, 80)}` };
+    } catch (e) {
+      return { ok: false, detail: (e as Error).message.slice(0, 200) };
     }
   },
   async post(url: string, body: unknown, secret: string): Promise<Check> {
@@ -134,6 +149,14 @@ export async function connect(id: string, input: { secret?: string; settings?: R
   await saveIntegration(pool, { provider: id, enabled: check.ok, settings, secret, status: check.ok ? "connected" : "error", status_detail: check.detail });
   if (id === "telegram") await setTelegram(check.ok ? secret : null);
   if (id === "claude") setClaudeKey(check.ok ? secret : null);
+  if (id === "gemini") {
+    const tenantId = requireTenant().id;
+    setBusinessGeminiKey(tenantId, check.ok ? secret : null);
+    if (check.ok) {
+      const current = await getSettings(pool);
+      await saveSettings(pool, { ...current, ai_engine: "gemini" });
+    }
+  }
   logger.info({ provider: id, ok: check.ok }, "integration connected");
   return view(id);
 }
@@ -153,6 +176,12 @@ export async function disconnect(id: string): Promise<IntegrationView> {
   await deleteIntegration(pool, id);
   if (id === "telegram") await setTelegram(null);
   if (id === "claude") setClaudeKey(null);
+  if (id === "gemini") {
+    const tenantId = requireTenant().id;
+    setBusinessGeminiKey(tenantId, null);
+    const current = await getSettings(pool);
+    if (current.ai_engine === "gemini") await saveSettings(pool, { ...current, ai_engine: "voronix" });
+  }
   return view(id);
 }
 
@@ -163,6 +192,8 @@ async function run(p: Provider, settings: Record<string, string>, secret: string
         return await deps.checkTelegram(secret!);
       case "claude":
         return await deps.checkClaude(secret!);
+      case "gemini":
+        return await deps.checkGemini(secret!);
       case "whatsapp":
       case "instagram":
         return { ok: true, detail: `Waiting for messages at /api/channels/${requireTenant().id}/${p.id}/inbound` };
@@ -196,12 +227,14 @@ export async function calendarToken(): Promise<string | null> {
 /** Starts what every business had connected before the restart and forwards CRM events to their outgoing webhooks. */
 export async function bootIntegrations(): Promise<void> {
   await forEachTenant(
-    async () => {
+    async (t) => {
       const rows = await listIntegrations(pool).catch(() => [] as IntegrationRow[]);
       const tg = rows.find((r) => r.provider === "telegram" && r.enabled);
       if (tg?.secret) await setTelegram(tg.secret);
       const cl = rows.find((r) => r.provider === "claude" && r.enabled);
       if (cl?.secret) setClaudeKey(cl.secret);
+      const gem = rows.find((r) => r.provider === "gemini" && r.enabled);
+      if (gem?.secret) setBusinessGeminiKey(t.id, gem.secret);
     },
     (t, err) => logger.error({ err, business: t.id }, "could not start integrations"),
   );

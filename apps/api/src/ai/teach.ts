@@ -4,7 +4,8 @@ import { config } from "../config.js";
 import { pool } from "../db/pool.js";
 import { loadSnapshot, type CrmSnapshot } from "./context.js";
 import { parsePhone } from "./offline-nlu.js";
-import { claudeKey, getEngine } from "./runner.js";
+import { claudeKey, engineFor, geminiKey } from "./runner.js";
+import { createGeminiInteraction, geminiInteractionText } from "../lib/gemini-api.js";
 
 /**
  * "Teach the AI": the owner pastes free-form notes (a promotion, rules, a
@@ -25,14 +26,29 @@ export type TeachDraft = z.infer<typeof Draft> & { engine: string };
 
 export async function organiseNotes(text: string): Promise<TeachDraft> {
   const snap = await loadSnapshot(pool);
-  const draft = getEngine().name.startsWith("claude") ? await withClaude(text, snap) : offlineOrganise(text);
+  const engine = await engineFor();
+  const draft = engine.name.startsWith("claude") ? await withClaude(text, snap) : engine.name.startsWith("gemini") ? await withGemini(text, snap) : offlineOrganise(text);
   // Keep only known settings that actually change something.
   const settings: Record<string, string> = {};
   for (const k of SETTING_KEYS) {
     const v = draft.settings[k]?.trim();
     if (v && v !== (snap.biz as unknown as Record<string, unknown>)[k]) settings[k] = v.slice(0, k === "tone" ? 2000 : 200);
   }
-  return { entries: draft.entries, settings, engine: getEngine().name };
+  return { entries: draft.entries, settings, engine: engine.name };
+}
+
+async function withGemini(text: string, snap: CrmSnapshot): Promise<z.infer<typeof Draft>> {
+  const cats = [...new Set(["Promotions", "Rules", "Prices", "FAQ", "Brand", "Contacts", ...snap.knowledge.map((k) => k.category)])];
+  const response = await createGeminiInteraction(geminiKey()!, {
+    input: text,
+    system_instruction: `You turn a business owner's free-form notes into structured CRM data for ${snap.biz.name} (${snap.biz.type}).
+Return ONLY a JSON object: {"entries":[{"title","category","content"}],"settings":{"name":"","address":"","hours":"","phone":"","tone":"","catchphrase":"","languages":""}}.
+One entry per separate fact. Categories: ${cats.join(", ")} or a new short one. Keep the owner's language and every number, date and condition exactly. Put slogans only in settings.catchphrase. Leave unused settings as empty strings. Invent nothing. Existing knowledge titles: ${snap.knowledge.map((k) => k.title).join("; ") || "none"}`,
+    store: false,
+  });
+  const raw = geminiInteractionText(response);
+  const json = raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1);
+  return Draft.parse(JSON.parse(json));
 }
 
 async function withClaude(text: string, snap: CrmSnapshot): Promise<z.infer<typeof Draft>> {

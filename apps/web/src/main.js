@@ -18,13 +18,17 @@ const SIGN_OUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 function setStatus() {
   $("#modeChip").hidden = meta.online;
   const claude = String(meta.aiEngine).startsWith("claude"); // "claude:<model>" or "offline-rules"
+  const gemini = String(meta.aiEngine).startsWith("gemini");
   const v = meta.voronix;
-  const down = !claude && v.state === "down";
-  $("#aiState .led").classList.toggle("off", !claude && v.state !== "ok");
+  const externalAi = claude || gemini;
+  const down = !externalAi && v.state === "down";
+  $("#aiState .led").classList.toggle("off", !externalAi && v.state !== "ok");
   $("#aiState").classList.toggle("down", down);
-  $("#aiText").textContent = t(claude ? "AI replies: Claude" : v.state === "ok" ? "AI: VoroniX AI works" : down ? "VoroniX AI is DOWN" : "AI: basic rules (VoroniX AI not connected)");
+  $("#aiText").textContent = t(claude ? "AI replies: Claude" : gemini ? "AI replies: Gemini" : v.state === "ok" ? "AI: VoroniX AI works" : down ? "VoroniX AI is DOWN" : "AI: basic rules (VoroniX AI not connected)");
   $("#aiState").title = claude
     ? t("Claude writes the replies to your clients.")
+    : gemini
+      ? t("Gemini writes the replies to your clients.")
     : down
       ? `VoroniX AI does not answer: ${v.error}. Clients get no automatic replies; their chats wait for a person.`
       : v.state === "ok"

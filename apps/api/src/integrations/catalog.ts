@@ -8,7 +8,7 @@ export interface Field {
 }
 
 export interface Provider {
-  id: "telegram" | "whatsapp" | "instagram" | "claude" | "kaspi" | "google_calendar" | "webhook";
+  id: "telegram" | "whatsapp" | "instagram" | "claude" | "gemini" | "kaspi" | "google_calendar" | "webhook";
   name: string;
   group: "Messengers" | "AI" | "Payments" | "Calendar" | "Automation";
   description: string;
@@ -62,6 +62,15 @@ export const PROVIDERS: Provider[] = [
     mode: "live",
     fields: [{ key: "key", label: "Anthropic API key", placeholder: "sk-ant-...", secret: true, required: true }],
     steps: ["Create a key at console.anthropic.com → API keys.", "Paste it here and press Connect. The next reply is written by Claude."],
+  },
+  {
+    id: "gemini",
+    name: "Gemini AI",
+    group: "AI",
+    description: "Gemini writes the replies instead of the built-in rule engine.",
+    mode: "live",
+    fields: [{ key: "key", label: "Gemini API key", placeholder: "AQ.… or AIza…", secret: true, required: true }],
+    steps: ["Create an API key in Google AI Studio.", "Paste it here and press Connect. VoroniX sends a live test prompt and selects Gemini for chat replies."],
   },
   {
     id: "kaspi",
