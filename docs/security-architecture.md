@@ -59,3 +59,47 @@ psql "$DATABASE_URL" -f db/checks/security_check.sql
 ```
 
 Six tests print OK/FAIL; the script ends with ROLLBACK, demo data stays unchanged.
+
+## 5. Roles (RBAC)
+
+Roles live in `public.users.role`; the rules are in `apps/api/src/auth/rbac-policy.ts`
+and are enforced on every API route by `requirePermission(...)`. Every refusal is logged.
+
+| Action | owner | admin | accountant | master |
+|--------|:-----:|:-----:|:----------:|:------:|
+| Settings, integrations, SQL console | yes | no | no | no |
+| Clients | yes | yes | no | no |
+| Visits | all | all | no | only own (users.master_id) |
+| Take a payment | yes | yes | no | no |
+| Read payments, reports | yes | yes | yes | no |
+| Refund | yes | no | yes | no |
+
+The old role `staff` keeps the administrator rights. Authentication stays in one place
+(`requireAuth`); role checks only judge users that are already signed in.
+
+## 6. Payment security
+
+| # | Threat | Control | Where |
+|---|--------|---------|-------|
+| T12 | Refund of more money than was paid, or two refunds at the same moment | `payment_refunds`: trigger locks the payment row (`FOR UPDATE`) and checks the sum | tenant/009 |
+| T13 | Someone sets a payment to Refunded by hand, or brings a Refunded one back | `payments_protect_paid()` v2: only refund records can make it Refunded; Refunded is final | tenant/009 |
+| T14 | A double click or a network retry pays twice | `Idempotency-Key` header, table `payment_requests`; the same key with another body gives 422 | booking.service.ts |
+| T15 | A fake "payment successful" request | HMAC-SHA256 over `timestamp.body`, 5-minute window, unique `event_id`, amount compared with our record, previous secret accepted during rotation | payment-webhook.routes.ts, payment-signature.ts |
+| T16 | Card data in our database | not stored at all: only method name and amount | payments table |
+
+### The bank side of the webhook
+
+- `scripts/bank-simulator.mjs` plays the bank: it signs the exact bytes of the body and sends
+  10 scenarios (no signature, wrong secret, body changed after signing, 10-minute-old request,
+  wrong amount, unknown payment, ignored event type, real payment, the same event again, a new
+  event for an already paid payment) and prints PASS/FAIL. With `--previous-secret` it also checks rotation.
+- `PAYMENT_WEBHOOK_SCHEME` chooses how the bank sends the signature: `voronix` (two headers) or
+  `stripe` (one `stripe-signature: t=...,v1=...` header, several `v1` allowed). A real bank with
+  another format gets one more branch in `readSignatureHeaders`; the checking does not change.
+- Secret rotation: set the new secret as `PAYMENT_WEBHOOK_SECRET` and keep the old one as
+  `PAYMENT_WEBHOOK_SECRET_PREVIOUS` until the bank has switched; then remove it.
+
+Not done yet: the signature format and field names of the REAL bank (they come from the bank's
+documentation and a merchant contract, not from us), a per-business secret instead of one
+`PAYMENT_WEBHOOK_SECRET`, and the web page sending `Idempotency-Key` (`crypto.randomUUID()` once
+per button press).

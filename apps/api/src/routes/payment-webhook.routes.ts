@@ -4,7 +4,7 @@ import { replyTo } from "../ai/runner.js";
 import { pool } from "../db/pool.js";
 import { HttpError, notFound } from "../lib/errors.js";
 import { logger } from "../lib/logger.js";
-import { verifyPaymentSignature } from "../lib/payment-signature.js";
+import { readSignatureHeaders, verifyPaymentSignature, type SignatureScheme } from "../lib/payment-signature.js";
 import * as pays from "../repositories/payments.repo.js";
 import * as booking from "../services/booking.service.js";
 import { withTenant } from "../tenancy/context.js";
@@ -21,17 +21,20 @@ const PaymentEvent = z.object({
 
 
 paymentWebhookRouter.post("/channels/:business/payments/webhook", async (req: Request, res) => {
-  const secret = process.env.PAYMENT_WEBHOOK_SECRET;
-  if (!secret) throw new HttpError(404, "Payment webhook is not configured", "not_found");
+  // The current secret and, while it is being rotated, the previous one (both accepted).
+  const secrets = [process.env.PAYMENT_WEBHOOK_SECRET, process.env.PAYMENT_WEBHOOK_SECRET_PREVIOUS].filter((s): s is string => !!s);
+  if (!secrets.length) throw new HttpError(404, "Payment webhook is not configured", "not_found");
+  const scheme: SignatureScheme = process.env.PAYMENT_WEBHOOK_SCHEME === "stripe" ? "stripe" : "voronix";
 
+  const { timestamp, signatures } = readSignatureHeaders(scheme, (name) => req.get(name));
   const verdict = verifyPaymentSignature({
-    secret,
+    secret: secrets,
     raw: (req as Request & { rawBody?: Buffer }).rawBody,
-    timestamp: req.get("x-voronix-timestamp"),
-    signature: req.get("x-voronix-signature"),
+    timestamp,
+    signature: signatures,
   });
   if (verdict !== "ok") {
-    logger.warn({ verdict, business: req.params.business }, "payment webhook rejected");
+    logger.warn({ verdict, scheme, business: req.params.business }, "payment webhook rejected");
     throw new HttpError(401, "Bad signature", "unauthorized"); // same answer for every reason
   }
 

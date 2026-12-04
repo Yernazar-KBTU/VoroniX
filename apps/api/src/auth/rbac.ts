@@ -4,7 +4,9 @@ import { HttpError } from "../lib/errors.js";
 import { logger } from "../lib/logger.js";
 import { can, type Permission } from "./rbac-policy.js";
 
-export function requirePermission(...anyOf: Permission[]): RequestHandler {
+// RequestHandler<any>: otherwise Express no longer infers the type of :id in routes that use this middleware.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function requirePermission(...anyOf: Permission[]): RequestHandler<any> {
   return (req, _res, next) => {
     if (!config.AUTH_REQUIRED || !req.user) return next();
     if (anyOf.some((p) => can(req.user!.role, p))) return next();

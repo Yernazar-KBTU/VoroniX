@@ -1,4 +1,13 @@
+-- 009_payments_security.sql  (Alua Ussenbayeva: payment security)
+-- Applied to the schema of EVERY business (t_<id>).
+--   1. payment_refunds   : refund workflow, partial refunds, never more than was paid
+--   2. payment_requests  : idempotency keys (a repeated request returns the first answer)
+--   3. payment_events    : ids of provider webhook events already processed (replay protection)
+--   4. payments_protect_paid(): Refunded is final, and only refund records can make it Refunded
+
+-- ---------------------------------------------------------------------------
 -- 1. Refunds
+-- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS payment_refunds (
   refund_id   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   payment_id  TEXT        NOT NULL REFERENCES payments (payment_id),
@@ -85,19 +94,23 @@ CREATE TRIGGER trg_audit_payment_refunds
   AFTER INSERT OR UPDATE OR DELETE ON payment_refunds
   FOR EACH ROW EXECUTE FUNCTION audit_row_change('refund_id');
 
+-- ---------------------------------------------------------------------------
 -- 2. Idempotency keys
+-- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS payment_requests (
   idempotency_key UUID        PRIMARY KEY,
   operation       TEXT        NOT NULL CHECK (operation IN ('pay', 'refund')),
   payment_id      TEXT        NOT NULL REFERENCES payments (payment_id),
-  -- SHA-256 of what the first request asked for
+  -- SHA-256 of what the first request asked for: the same key with another body is refused
   request_hash    CHAR(64)    NOT NULL,
   response        JSONB       NOT NULL,
   created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS payment_requests_payment_idx ON payment_requests (payment_id);
 
+-- ---------------------------------------------------------------------------
 -- 3. Webhook events already processed
+-- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS payment_events (
   event_id    TEXT        PRIMARY KEY CHECK (length(event_id) BETWEEN 8 AND 100),
   event_type  TEXT        NOT NULL,
@@ -105,7 +118,9 @@ CREATE TABLE IF NOT EXISTS payment_events (
   received_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- ---------------------------------------------------------------------------
 -- 4. Payment guard v2 (replaces the function from migration 008)
+-- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION payments_protect_paid() RETURNS trigger
 LANGUAGE plpgsql
 AS $$
