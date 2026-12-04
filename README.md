@@ -24,7 +24,7 @@
 
 | | |
 |---|---|
-| **Lecture time** | LECTURE_TIME |
+| **Lecture time** | Friday, 9:00 to 12:00 |
 | **Group** | GROUP_NAME |
 | **Team number** | 1 (topic: CRM for Small Business) |
 | **Project name** | VoroniX: AI CRM for appointment businesses |
