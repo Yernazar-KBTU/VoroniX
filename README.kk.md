@@ -20,7 +20,7 @@
 | | |
 |---|---|
 | **Дәріс уақыты** | Жұма, 9:00-ден 12:00-ге дейін |
-| **Топ** | GROUP_NAME |
+| **Топ** | INFT3107 Basics of Information Systems |
 | **Команда нөмірі** | 1 (тақырып: CRM for Small Business) |
 | **Жоба** | VoroniX: жазылу арқылы жұмыс істейтін бизнеске арналған ЖИ-CRM |
 | **Курс** | Basics of Information Systems, 2026 жылғы күз, End-term |

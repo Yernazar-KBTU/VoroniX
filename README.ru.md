@@ -20,7 +20,7 @@
 | | |
 |---|---|
 | **Время лекции** | Пятница, с 9:00 до 12:00 |
-| **Группа** | GROUP_NAME |
+| **Группа** | INFT3107 Basics of Information Systems |
 | **Номер команды** | 1 (тема: CRM for Small Business) |
 | **Проект** | VoroniX: ИИ-CRM для бизнеса, который работает по записи |
 | **Курс** | Basics of Information Systems, осень 2026, End-term |

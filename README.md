@@ -25,7 +25,7 @@
 | | |
 |---|---|
 | **Lecture time** | Friday, 9:00 to 12:00 |
-| **Group** | GROUP_NAME |
+| **Group** | INFT3107 Basics of Information Systems |
 | **Team number** | 1 (topic: CRM for Small Business) |
 | **Project name** | VoroniX: AI CRM for appointment businesses |
 | **Course** | Basics of Information Systems, Fall 2026, End-term |
