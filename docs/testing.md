@@ -17,7 +17,7 @@
 | integration/ai-flow.test.ts | 12 | webhook → reply → client card → booking → payment link → Paid; complaint → human; NFR-01; taught promotion and brand phrase appear in the next reply |
 | integration/integrations.test.ts | 11 | Telegram and Claude tokens checked and never returned; secrets hidden from the SQL console; WhatsApp webhook secret; iCal feed; outgoing webhook on a new booking |
 | integration/reminders.test.ts | 5 | reminders 24 h and 2 h before a visit, once, in the client's chat and language; none for cancelled visits or visits booked inside the window |
-| integration/web.test.ts | 6 | landing page on `/`, the CRM on `/app`, Terms and Privacy, 404 for unknown pages, long cache for built files |
+| integration/web.test.ts | 6 | `/` goes to the CRM on `/app`, no Terms or Privacy pages, 404 for unknown pages, long cache for built files |
 | integration/import.test.ts | 10 | services, staff with their services, clients, knowledge and settings saved at once; a second import updates instead of duplicating; hours are kept when a file has none; one bad row saves nothing; bodies over 1 MB; PDF and photos need Claude |
 | web: import.test.js | 21 | prices, durations, hours and days in English, Russian and Kazakh; phones; services matched by meaning; CSV, TSV, Markdown, Excel, Word and JSON readers; UTF-16 and Windows-1251; a whole business pasted at once; schedules with a column per weekday; rows that cannot be saved are left out |
 

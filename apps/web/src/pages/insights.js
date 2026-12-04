@@ -28,13 +28,13 @@ export const analytics = {
     const top = noShows[0];
     return `<div class="grid g2">
   <section class="panel tw"><div class="ph"><h3>No-shows by service</h3><span class="grow"></span><span class="muted small">Finished visits in the month</span></div>
-   <table class="t" data-testid="noshow-table"><thead><tr><th>Service</th><th>Finished visits</th><th>No-shows</th><th>No-show %</th><th style="text-align:right">Lost revenue</th></tr></thead><tbody>${
-     noShows.map((r) => `<tr><td><b>${esc(r.service)}</b></td><td>${r.finished_visits}</td><td>${r.no_shows}</td><td><div style="display:flex;gap:8px;align-items:center"><span style="width:44px">${r.no_show_pct}%</span><div class="hbar" style="flex:1"><i style="width:${Math.min(100, r.no_show_pct * 2)}%"></i></div></div></td><td style="text-align:right">${money(r.lost_revenue_kzt)}</td></tr>`).join("") ||
+   <table class="t" data-testid="noshow-table"><thead><tr><th>Service</th><th class="num">Visits</th><th class="num">No-shows</th><th>No-show %</th><th style="text-align:right">Lost revenue</th></tr></thead><tbody>${
+     noShows.map((r) => `<tr><td><b>${esc(r.service)}</b></td><td class="num">${r.finished_visits}</td><td class="num"><span class="cnt${r.no_shows ? " bad" : ""}">${r.no_shows}</span></td><td><div style="display:flex;gap:10px;align-items:center;min-width:120px"><span style="width:44px;text-align:right;font-variant-numeric:tabular-nums">${r.no_show_pct}%</span><div class="hbar" style="flex:1"><i style="width:${Math.min(100, r.no_show_pct * 2)}%"></i></div></div></td><td style="text-align:right">${money(r.lost_revenue_kzt)}</td></tr>`).join("") ||
      `<tr><td colspan="5"><div class="empty"><b>No finished visits this month</b></div></td></tr>`
    }</tbody></table>
    ${top && top.no_show_pct >= 15 ? `<div class="pad"><div class="banner"><b>Decision:</b> ${esc(top.service)} has ${top.no_show_pct}% no-shows and lost ${money(top.lost_revenue_kzt)}. Keep the ${biz().prepay_percent}% prepayment for services from ${money(biz().prepay_min_price)} (Business setup).</div></div>` : ""}</section>
-  <section class="panel"><div class="ph"><h3>Bookings by channel</h3></div><div class="pad" style="display:flex;flex-direction:column;gap:10px">${
-    Object.entries(ch).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div><div style="display:flex;justify-content:space-between"><span>${isMessenger(k) ? msIcon(k) + " " : ""}${esc(k)}</span><b>${v}</b></div><div class="hbar"><i style="width:${(100 * v) / chMax}%;background:var(--accent)"></i></div></div>`).join("") || '<div class="muted">No bookings</div>'
+  <section class="panel"><div class="ph"><h3>Bookings by channel</h3></div><div class="pad chlist">${
+    Object.entries(ch).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="chrow"><span class="chname">${isMessenger(k) ? msIcon(k) : '<span class="ms other"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6"/></svg></span>'}${esc(k)}</span><b>${v}</b><div class="hbar"><i style="width:${(100 * v) / chMax}%"></i></div></div>`).join("") || '<div class="muted">No bookings</div>'
   }
    <div class="muted small">Revenue this month: <b>${money(revenueOf(A))}</b> from ${count(A.filter((a) => a.status === "Completed").length, "completed visit")}.</div></div></section>
   <section class="panel tw" style="grid-column:1/-1"><div class="ph"><h3>AI reply time</h3><span class="grow"></span><span class="muted small">Goal: a reply within 5 seconds</span></div>
@@ -157,8 +157,9 @@ export const business = {
   <div class="frow"><div class="f"><label for="b_staff">What you call staff</label><input id="b_staff" value="${esc(b.staff_label)}" placeholder="Master, Doctor, Trainer"></div><div class="f"><label for="b_svc">What you call services</label><input id="b_svc" value="${esc(b.service_label)}" placeholder="Service, Procedure, Class"></div><div class="f"><label for="b_lang">Client languages</label><input id="b_lang" value="${esc(b.languages)}"></div></div>
  </div><div class="ph" style="border-top:1px solid var(--line)"><h3>AI administrator</h3><span class="pill ai">AI</span></div><div class="pad" style="display:flex;flex-direction:column;gap:14px">
   <div class="f"><label for="b_engine">Who answers the chats</label><select id="b_engine">
-   <option value="voronix" ${b.ai_engine !== "claude" && b.ai_engine !== "voronixai" ? "selected" : ""}>VoroniX AI (our own)</option>
+   <option value="voronix" ${b.ai_engine !== "claude" && b.ai_engine !== "gemini" && b.ai_engine !== "voronixai" ? "selected" : ""}>VoroniX AI (our own)</option>
    <option value="claude" ${b.ai_engine === "claude" ? "selected" : ""} ${meta.claude_available ? "" : "disabled"}>Claude${meta.claude_available ? "" : " (connect an Anthropic key in Integrations first)"}</option>
+   <option value="gemini" ${b.ai_engine === "gemini" ? "selected" : ""} ${meta.gemini_available ? "" : "disabled"}>Gemini${meta.gemini_available ? "" : " (connect a Gemini API key in Integrations first)"}</option>
    <option value="voronixai" ${b.ai_engine === "voronixai" ? "selected" : ""} ${meta.voronixai_available ? "" : "disabled"}>VoroniX.ai (guard, PII masking, model router)${meta.voronixai_available ? "" : " (set VORONIXAI_URL on the server first)"}</option>
   </select></div>
   <div class="f"><label for="b_tone">Tone of voice</label><textarea id="b_tone">${esc(b.tone)}</textarea></div>

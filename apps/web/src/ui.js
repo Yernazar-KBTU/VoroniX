@@ -2,13 +2,15 @@
 
 import { PAGES } from "./pages/index.js";
 import { S, aiBusy, biz, meta, vals } from "./store.js";
-import { $, DOW, businessZone, esc, hm, nowLocal } from "./util.js";
+import { $, businessZone, esc, hm, nowLocal } from "./util.js";
+import { getLanguage, localize, t } from "./i18n.js";
 
 /** UI state that survives re-renders. */
 export const ui = {
   route: "dashboard",
   curConv: null,
   composeAs: "client",
+  inboxTab: "all",
   gq: "",
 };
 
@@ -26,6 +28,7 @@ const ICONS = {
   database: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
   business:
     '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 7.5 19.4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3.6 14H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 7.5l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 10 3.6V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>',
+  team: '<circle cx="8" cy="8" r="3.2"/><circle cx="16.5" cy="9" r="2.6"/><path d="M2.5 20c0-3.3 2.5-5.6 5.5-5.6s5.5 2.3 5.5 5.6M14 14.6c.8-.4 1.6-.6 2.5-.6 2.6 0 5 2 5 5"/><path d="m18.5 3.2.6 1.2 1.3.2-.9.9.2 1.3-1.2-.6-1.2.6.2-1.3-.9-.9 1.3-.2z"/>',
   integrations: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>',
 };
 export const icon = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
@@ -34,12 +37,15 @@ export const icon = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="current
 const NAV = [
   ["Work", [["dashboard", "Dashboard"], ["inbox", "Chats"], ["pipeline", "Sales funnel"], ["calendar", "Calendar"], ["clients", "Clients"]]],
   ["Business", [["services", "Services"], ["staff", "Staff"], ["payments", "Payments"]]],
-  ["AI and tools", [["knowledge", "AI knowledge base"], ["analytics", "Analytics"], ["database", "Database"], ["integrations", "Integrations"], ["business", "Business setup"]]],
+  ["AI and tools", [["knowledge", "AI knowledge base"], ["analytics", "Analytics"], ["database", "Database"], ["integrations", "Integrations"], ["team", "Team and roles"], ["business", "Business setup"]]],
 ];
 const LABEL = Object.fromEntries(NAV.flatMap(([, items]) => items));
+/** Shorter names for the top-bar tabs, where space is tight. */
+const TAB = { business: "Setup", knowledge: "Knowledge base", team: "Team" };
 
-/** The database page exists only where the server allows the SQL console (teaching setups). */
-export const canSee = (route) => Boolean(PAGES[route]) && (route !== "database" || Boolean(meta.features?.sql_console));
+/** The database page exists only where the server allows the SQL console (teaching setups); the team page is for owners. */
+export const canSee = (route) =>
+  Boolean(PAGES[route]) && (route !== "database" || Boolean(meta.features?.sql_console)) && (route !== "team" || meta.user?.role === "owner");
 
 export function go(r) {
   if (location.hash !== "#" + r) location.hash = r;
@@ -53,15 +59,26 @@ function renderRail() {
   const needs = vals("conversations").filter((c) => c.needs_human || (c.messages || []).slice(-1)[0]?.from === "client").length;
   $("#rail").innerHTML = NAV.map(
     ([group, items]) =>
-      `<div class="grp">${group}</div>` +
+      `<div class="grp">${t(group)}</div>` +
       items
         .filter(([k]) => canSee(k))
         .map(([k, l]) => {
           const on = ui.route === k;
-          return `<button type="button" data-go="${k}" class="${on ? "on" : ""}" title="${l}" aria-label="${l}"${on ? ' aria-current="page"' : ""}>${icon(k)}<span class="lbl">${l}</span>${k === "inbox" && needs ? `<span class="badge" aria-label="${needs} waiting">${needs}</span>` : ""}</button>`;
+          return `<button type="button" data-go="${k}" class="${on ? "on" : ""}" title="${t(l)}" aria-label="${t(l)}"${on ? ' aria-current="page"' : ""}>${icon(k)}<span class="lbl">${t(l)}</span>${k === "inbox" && needs ? `<span class="badge" aria-label="${needs} waiting">${needs}</span>` : ""}</button>`;
         })
         .join(""),
   ).join("");
+  // Bitrix-style top bar: the pages of the current section as tabs.
+  const group = NAV.find(([, items]) => items.some(([k]) => k === ui.route)) || NAV[0];
+  $("#stabs").innerHTML = group[1]
+    .filter(([k]) => canSee(k))
+    .map(([k, l]) => `<button type="button" data-go="${k}" class="${ui.route === k ? "on" : ""}"${ui.route === k ? ' aria-current="page"' : ""}>${TAB[k] || l}${k === "inbox" && needs ? `<span class="badge">${needs}</span>` : ""}</button>`)
+    .join("");
+  // Quick access on the right: the places an owner jumps to all day.
+  const quick = [["inbox", "Chats"], ["calendar", "Calendar"], ["clients", "Clients"], null, ["knowledge", "AI knowledge base"], ["business", "Business setup"]];
+  $("#qrail").innerHTML = quick
+    .map((q) => (q ? `<button type="button" data-go="${q[0]}" class="${ui.route === q[0] ? "on" : ""}" title="${q[1]}" aria-label="${q[1]}">${icon(q[0])}${q[0] === "inbox" && needs ? `<span class="badge">${needs}</span>` : ""}</button>` : "<hr>"))
+    .join("");
 }
 
 let queued = false;
@@ -78,8 +95,8 @@ export function render() {
   if (!canSee(ui.route)) ui.route = "dashboard";
   const b = biz();
   $("#bizName").textContent = b.name || meta.business?.name || "VoroniX";
-  $("#bizMeta").textContent = [b.type, b.city].filter(Boolean).join(" · ") || "Workspace";
-  document.title = `${LABEL[ui.route] || "VoroniX"} · ${b.name || "VoroniX"}`;
+  $("#bizMeta").textContent = [b.type, b.city].filter(Boolean).join(" · ") || t("Workspace");
+  document.title = `${t(LABEL[ui.route] || "VoroniX")} · ${b.name || "VoroniX"}`;
   renderRail();
   const view = $("#view");
   // Keep typed text, focus and chat scroll position across re-renders.
@@ -93,6 +110,7 @@ export function render() {
   const p = PAGES[ui.route] || PAGES.dashboard;
   $("#phead").innerHTML = p.head();
   view.innerHTML = p.body();
+  localize($("#phead"));
   for (const [id, k] of Object.entries(keep)) {
     const el = document.getElementById(id);
     if (!el || el.dataset.fresh) continue;
@@ -110,14 +128,15 @@ export function render() {
   if (m2) m2.scrollTop = atBottom ? m2.scrollHeight : prevTop;
   p.after?.();
   renderTyping();
+  localize(view);
 }
 
 export function renderTyping() {
   const el = $("#typing");
   if (!el) return;
-  const t = ui.curConv && aiBusy[ui.curConv];
-  el.innerHTML = t ? `<div class="typing"><span class="dots"><span></span><span></span><span></span></span>${esc(t)}<button class="btn sm" data-stopai="${ui.curConv}">Stop</button></div>` : "";
-  if (t) {
+  const typingText = ui.curConv && aiBusy[ui.curConv];
+  el.innerHTML = typingText ? `<div class="typing"><span class="dots"><span></span><span></span><span></span></span>${esc(typingText)}<button class="btn sm" data-stopai="${ui.curConv}">${t("Stop")}</button></div>` : "";
+  if (typingText) {
     const m = $("#msgs");
     if (m) m.scrollTop = m.scrollHeight;
   }
@@ -125,6 +144,7 @@ export function renderTyping() {
 
 export function modal(title, body, foot, wide) {
   $("#modal").innerHTML = `<div class="scrim" data-scrim><div class="modal ${wide ? "wide" : ""}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="ph"><h3>${esc(title)}</h3><span class="grow"></span><button class="x" data-close aria-label="Close">×</button></div><div class="mb">${body}</div>${foot ? `<div class="mf">${foot}</div>` : ""}</div></div>`;
+  localize($("#modal"));
   const f = $("#modal input:not([type=hidden]),#modal select,#modal textarea");
   f?.focus();
 }
@@ -167,8 +187,14 @@ export function initChrome() {
   // The business's own clock, not the browser's: visits are booked in its time zone.
   const tick = () => {
     const n = nowLocal();
-    $("#clock").textContent = `${DOW[n.getDay()]} ${hm(n)}`;
-    $("#clock").title = `Time at the business (${businessZone()})`;
+    const locale = getLanguage() === "kk" ? "kk-KZ" : getLanguage();
+    const localizedDays = {
+      ru: ["вс", "пн", "вт", "ср", "чт", "пт", "сб"],
+      kk: ["жс", "дс", "сс", "ср", "бс", "жм", "сн"],
+    };
+    const weekday = localizedDays[getLanguage()]?.[n.getDay()] || new Intl.DateTimeFormat(locale, { weekday: "short" }).format(n);
+    $("#clock").textContent = `${weekday} ${hm(n)}`;
+    $("#clock").title = `${t("Time at the business")} (${businessZone()})`;
   };
   setInterval(tick, 20000);
   tick();

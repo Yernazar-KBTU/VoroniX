@@ -5,7 +5,7 @@
 //
 //   node scripts/capture-demo-data.mjs            # server at http://localhost:3000
 //   BASE=http://localhost:3077/api node scripts/capture-demo-data.mjs
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const B = process.env.BASE ?? "http://localhost:3000/api";
@@ -43,6 +43,8 @@ async function snapshot(cookie) {
 
 const demo = await call("POST", "/auth/login", { email: process.env.DEMO_EMAIL ?? "demo@voronix.dev", password: process.env.DEMO_PASSWORD ?? "demo-password", remember: true });
 await call("POST", "/admin/reset-demo", {}, demo.cookie);
+// Sign-up now waits for email verification, so a new business has no session at once.
+// Then the empty-business snapshot from the previous file is kept.
 const fresh = await call("POST", "/auth/register", {
   business_name: "Glow Nails NYC",
   business_type: "Nail studio",
@@ -52,6 +54,9 @@ const fresh = await call("POST", "/auth/register", {
   timezone: "America/New_York",
   currency: "USD",
 });
-const data = { capturedOn: new Date().toISOString(), config: (await call("GET", "/auth/config")).json, demo: await snapshot(demo.cookie), fresh: await snapshot(fresh.cookie) };
+const previous = existsSync(out) ? JSON.parse(readFileSync(out, "utf8")) : null;
+const freshSnap = fresh.cookie ? await snapshot(fresh.cookie) : previous?.fresh;
+if (!freshSnap) throw new Error("No session after sign-up and no previous empty-business snapshot to keep.");
+const data = { capturedOn: new Date().toISOString(), config: (await call("GET", "/auth/config")).json, demo: await snapshot(demo.cookie), fresh: freshSnap };
 writeFileSync(out, JSON.stringify(data));
 console.log(`Saved ${out} (${Math.round(JSON.stringify(data).length / 1024)} KB)`);

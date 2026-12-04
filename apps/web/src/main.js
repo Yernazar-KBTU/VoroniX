@@ -2,6 +2,7 @@
 // the server over SSE.
 
 import "./styles.css";
+import "./theme-ocean.css";
 import "./modals.js";
 import { api, subscribe } from "./api.js";
 import { showAuth } from "./auth.js";
@@ -9,6 +10,7 @@ import { logoMark } from "./logo.js";
 import { aiBusy, loadAll, meta, reload } from "./store.js";
 import { canSee, initChrome, render, renderTyping, scheduleRender, ui } from "./ui.js";
 import { $, esc, setBusinessPlace } from "./util.js";
+import { initLanguageControl, localize, t } from "./i18n.js";
 
 const SIGN_OUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg>';
 
@@ -16,17 +18,21 @@ const SIGN_OUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 function setStatus() {
   $("#modeChip").hidden = meta.online;
   const claude = String(meta.aiEngine).startsWith("claude"); // "claude:<model>" or "offline-rules"
+  const gemini = String(meta.aiEngine).startsWith("gemini");
   const v = meta.voronix;
-  const down = !claude && v.state === "down";
-  $("#aiState .led").classList.toggle("off", !claude && v.state !== "ok");
+  const externalAi = claude || gemini;
+  const down = !externalAi && v.state === "down";
+  $("#aiState .led").classList.toggle("off", !externalAi && v.state !== "ok");
   $("#aiState").classList.toggle("down", down);
-  $("#aiText").textContent = claude ? "AI replies: Claude" : v.state === "ok" ? "AI: VoroniX AI works" : down ? "VoroniX AI is DOWN" : "AI: basic rules (VoroniX AI not connected)";
+  $("#aiText").textContent = t(claude ? "AI replies: Claude" : gemini ? "AI replies: Gemini" : v.state === "ok" ? "AI: VoroniX AI works" : down ? "VoroniX AI is DOWN" : "AI: basic rules (VoroniX AI not connected)");
   $("#aiState").title = claude
-    ? "Claude writes the replies to your clients."
+    ? t("Claude writes the replies to your clients.")
+    : gemini
+      ? t("Gemini writes the replies to your clients.")
     : down
       ? `VoroniX AI does not answer: ${v.error}. Clients get no automatic replies; their chats wait for a person.`
       : v.state === "ok"
-        ? "VoroniX AI, our own model, understands every client message."
+        ? t("VoroniX AI, our own model, understands every client message.")
         : "Set VORONIX_AI_URL on the server to connect VoroniX AI.";
   const live = meta.aiEngine === "voronix-ai";
   $("#aiState").classList.toggle("link", live);
@@ -54,9 +60,10 @@ function setAccount(me) {
   setBusinessPlace(me.business?.timezone, me.business?.currency);
   $("#sideLogo").innerHTML = logoMark(34);
   const name = (me.user.full_name || me.user.email).trim();
-  $("#acct").innerHTML = `<span class="avatar" aria-hidden="true">${esc(name.charAt(0).toUpperCase())}</span><span class="who"><b>${esc(name)}</b><small>${esc(me.user.email)}</small></span><button class="out" type="button" id="signOut" title="Sign out" aria-label="Sign out">${SIGN_OUT}</button>`;
+  $("#acct").innerHTML = `<span class="avatar" aria-hidden="true">${esc(name.charAt(0).toUpperCase())}</span><span class="who"><b>${esc(name)}</b><small>${esc(me.user.email)}</small></span><button class="out" type="button" id="signOut" title="${t("Sign out")}" aria-label="${t("Sign out")}">${SIGN_OUT}</button>`;
   $("#signOut").addEventListener("click", async () => {
     await api.post("/auth/logout").catch(() => {});
+    remember(false);
     history.replaceState(null, "", "/app#signin");
     location.reload();
   });
@@ -65,36 +72,69 @@ function setAccount(me) {
 async function signedIn() {
   // A password reset link always opens the reset form, even in a browser that is signed in.
   if (location.hash.startsWith("#reset=") || location.hash.startsWith("#verify=")) return showAuth();
+  // A browser that was not signed in last time gets the sign-in form at once,
+  // while the server is still asked (a sleeping server can take a while).
+  let signedBefore = false;
+  try { signedBefore = localStorage.getItem("vx-signed-in") === "1"; } catch { /* storage can be off */ }
+  const form = signedBefore ? null : showAuth();
   try {
-    return await api.get("/auth/me");
+    const me = await api.get("/auth/me");
+    if (form) {
+      // Signed in after all (for example storage was cleared): drop the form.
+      document.querySelector(".auth")?.remove();
+      document.title = "VoroniX";
+    }
+    return me;
   } catch (e) {
-    if (e.status === 401) return showAuth();
+    if (e.status === 401) {
+      remember(false);
+      return form ?? showAuth();
+    }
     throw e;
   }
+}
+
+/** Shows the CRM once its first page is drawn, so nothing pops in piece by piece. */
+function reveal() {
+  document.getElementById("vxBoot")?.remove();
+  $("#app").hidden = false;
+}
+
+/** boot.js reads this before the page paints, to show the right background while the app starts. */
+function remember(signed) {
+  try {
+    if (signed) localStorage.setItem("vx-signed-in", "1");
+    else localStorage.removeItem("vx-signed-in");
+  } catch { /* storage can be off */ }
 }
 
 let dropped = false;
 
 async function boot() {
+  initLanguageControl();
+  localize(document.querySelector(".top"));
   let me;
   try {
     me = await signedIn();
   } catch (e) {
-    document.body.innerHTML = `<div class="empty"><b>Cannot reach the server</b>${esc(e.message)}</div>`;
+    document.body.innerHTML = `<div class="empty" style="position:relative;z-index:2"><b>Cannot reach the server</b>${esc(e.message)}</div>`;
     return;
   }
+  remember(true);
   setAccount(me);
   initChrome();
   try {
     await loadAll();
   } catch (e) {
     $("#view").innerHTML = `<div class="empty"><b>Cannot reach the server</b>${esc(e.message)}. Please try again in a minute.</div>`;
+    reveal();
     return;
   }
   const h = location.hash.slice(1);
   if (canSee(h)) ui.route = h;
   else if (h) history.replaceState(null, "", location.pathname);
   render();
+  reveal();
 
   subscribe(
     async (e) => {

@@ -7,6 +7,7 @@ import { pinoHttp } from "pino-http";
 import { config } from "./config.js";
 import { pool } from "./db/pool.js";
 import { errorHandler } from "./lib/errors.js";
+import { trackActions } from "./lib/voronixai-events.js";
 import { httpLogSerializers, logger } from "./lib/logger.js";
 import { sseHandler } from "./realtime/bus.js";
 import { catalogRouter } from "./routes/catalog.routes.js";
@@ -17,6 +18,7 @@ import { insightsRouter } from "./routes/insights.routes.js";
 import { importRouter } from "./routes/import.routes.js";
 import { integrationsRouter } from "./routes/integrations.routes.js";
 import { authRouter } from "./routes/auth.routes.js";
+import { teamRouter } from "./routes/team.routes.js";
 import { requireAuth } from "./auth/auth.service.js";
 import { requirePermission } from "./auth/rbac.js";
 import { paymentWebhookRouter } from "./routes/payment-webhook.routes.js";
@@ -29,15 +31,19 @@ const WEB_DIST = process.env.WEB_DIST ?? path.resolve(here, "../../web/dist");
 
 /**
  * The web pages: the landing page at /, the CRM at /app (one page that routes
- * by #hash), /terms and /privacy. HTML is always revalidated so a new release
- * shows up at once; the hashed files in /assets are cached for a year.
+ * by #hash), and /privacy and /terms. HTML is always revalidated so a new
+ * release shows up at once; the hashed files in /assets are cached for a year.
  */
 function serveWeb(app: express.Express) {
   const page = (name: string) => path.join(WEB_DIST, `${name}.html`);
   const fresh = (res: express.Response) => res.setHeader("Cache-Control", "no-cache");
+  app.get("/", (_req, res) => {
+    fresh(res);
+    res.sendFile(page("index"));
+  });
   app.use(
     express.static(WEB_DIST, {
-      index: "index.html",
+      index: false,
       extensions: ["html"],
       setHeaders: (res, file) => {
         if (file.endsWith(".html")) fresh(res);
@@ -50,10 +56,10 @@ function serveWeb(app: express.Express) {
     fresh(res);
     res.sendFile(page("app"));
   });
-  // Any other address: the landing page, with a 404 status for search engines.
+  // Any other address: the CRM, with a 404 status for search engines.
   app.get(/^\/(?!api\/).*/, (_req, res) => {
     fresh(res);
-    res.status(404).sendFile(page("index"));
+    res.status(404).sendFile(page("app"));
   });
 }
 
@@ -87,10 +93,13 @@ export function createApp() {
   app.use((req, res, next) => (req.path.startsWith("/api/import") ? next() : json(req, res, next)));
   app.set("trust proxy", 1);
   app.use(requireAuth);
+  // Every change is reported to VoroniX.ai when it is connected, so its console shows all actions, not only chats.
+  app.use("/api", trackActions);
   // Role checks for whole areas: integrations, SQL console and import are not for every role.
   app.use("/api/integrations", requirePermission("integrations:manage"));
   app.use("/api/sql", requirePermission("sql:console"));
   app.use("/api/import", requirePermission("import:manage"));
+  app.use("/api/team", requirePermission("users:manage"));
 
   app.get("/api/health", async (_req, res) => {
     const started = performance.now();
@@ -99,7 +108,7 @@ export function createApp() {
     res.json({ status: voronix.state === "down" ? "degraded" : "ok", db_ms: Math.round(performance.now() - started), ai_engine: getEngine().name, voronix_ai: voronix, time: new Date().toISOString() });
   });
   app.get("/api/events", sseHandler);
-  app.use("/api", authRouter, catalogRouter, crmRouter, paymentWebhookRouter, conversationsRouter, metaRouter, insightsRouter, integrationsRouter, importRouter);
+  app.use("/api", authRouter, catalogRouter, crmRouter, paymentWebhookRouter, conversationsRouter, metaRouter, insightsRouter, integrationsRouter, importRouter, teamRouter);
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: "not_found", message: "No such API route" });
   });

@@ -22,6 +22,8 @@ const Env = z.object({
   ANTHROPIC_API_KEY: z.string().optional(),
   AI_ENGINE: z.enum(["auto", "claude", "offline"]).default("auto"),
   AI_MODEL: z.string().default("claude-opus-5-5"),
+  GEMINI_MODEL: z.string().default("gemini-4-hydrogen"),
+  GEMINI_FALLBACK_MODEL: z.string().default("gemini-3.8-flash"),
   AI_EFFORT: z.enum(["low", "medium", "high", "xhigh", "max"]).default("low"),
   AI_MAX_TOOL_ROUNDS: z.coerce.number().int().min(1).max(20).default(8),
 
@@ -60,7 +62,7 @@ const Env = z.object({
   APP_URL: z.string().url().default("http://localhost:3000"),
   // Email (password reset links). Without a key, mails are only logged.
   RESEND_API_KEY: z.string().optional(),
-  // SMTP is required for self-service account verification.
+  // SMTP or Resend is required in production for self-service account verification.
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().positive().default(587),
   SMTP_USER: z.string().optional(),
@@ -72,6 +74,28 @@ const Env = z.object({
   // "Continue with Google". The button appears only when both are set.
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
+  // "Continue with Apple" (Services ID, Team ID, Key ID and the .p8 key text; newlines may be written as \n).
+  APPLE_SERVICE_ID: z.string().optional(),
+  APPLE_TEAM_ID: z.string().optional(),
+  APPLE_KEY_ID: z.string().optional(),
+  APPLE_PRIVATE_KEY: z.string().optional(),
+  // "Continue with Microsoft" (an app registration in Microsoft Entra for personal and work accounts).
+  MICROSOFT_CLIENT_ID: z.string().optional(),
+  MICROSOFT_CLIENT_SECRET: z.string().optional(),
+  // "Continue with phone number". Our server makes and checks the codes; SMS_GATEWAY says who carries the SMS:
+  // "android" = our own Android phone with a SIM and a gateway app at SMS_GATEWAY_URL (Bearer SMS_GATEWAY_TOKEN),
+  // "twilio" = Twilio's Messages API from the number TWILIO_FROM.
+  SMS_GATEWAY: z.enum(["android", "twilio"]).optional(),
+  SMS_GATEWAY_URL: z.string().url().optional(),
+  SMS_GATEWAY_TOKEN: z.string().optional(),
+  TWILIO_ACCOUNT_SID: z.string().optional(),
+  TWILIO_AUTH_TOKEN: z.string().optional(),
+  TWILIO_FROM: z.string().optional(),
+  // "Continue with phone number" through our own Telegram bot (free): token from @BotFather, the bot's
+  // username without @, and a random secret Telegram sends back on every webhook call (A-Z a-z 0-9 _ -).
+  TELEGRAM_LOGIN_BOT_TOKEN: z.string().optional(),
+  TELEGRAM_LOGIN_BOT_NAME: z.string().regex(/^[A-Za-z0-9_]{5,32}$/).optional(),
+  TELEGRAM_LOGIN_SECRET: z.string().regex(/^[A-Za-z0-9_-]{16,256}$/).optional(),
 
   // Read-only SQL console on the Insights page. It is a teaching tool: keep it
   // off on a server that hosts more than one business.

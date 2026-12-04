@@ -44,7 +44,7 @@ const card = async (id: string) => ((await api.get("/api/integrations").expect(2
 describe("catalogue", () => {
   it("lists every service, all off on a fresh install", async () => {
     const r = await api.get("/api/integrations").expect(200);
-    expect(r.body.map((x: { id: string }) => x.id)).toEqual(["telegram", "whatsapp", "instagram", "claude", "kaspi", "google_calendar", "webhook"]);
+    expect(r.body.map((x: { id: string }) => x.id)).toEqual(["telegram", "whatsapp", "instagram", "claude", "gemini", "kaspi", "google_calendar", "webhook"]);
     expect(r.body.every((x: { status: string }) => x.status === "off")).toBe(true);
   });
 

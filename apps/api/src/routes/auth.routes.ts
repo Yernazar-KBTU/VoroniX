@@ -1,7 +1,9 @@
-import { Router } from "express";
+import express, { Router } from "express";
 import { z } from "zod";
 import { config } from "../config.js";
 import * as auth from "../auth/auth.service.js";
+import * as providers from "../auth/providers.js";
+import { reportAction, type ActionReport } from "../lib/voronixai-events.js";
 
 export const authRouter = Router();
 
@@ -37,27 +39,62 @@ const TokenBody = z.object({ token: z.string().min(20).max(100) });
 
 const token = (cookie: string | undefined) => auth.readCookie(cookie, auth.COOKIE);
 
+/** Runs a sign-in step and tells VoroniX.ai how it ended, for success and for failure. Never changes the result. */
+async function reported<T>(action: string, who: ActionReport["actor"], business: string | null, run: () => Promise<T>, after?: (out: T) => Partial<ActionReport>): Promise<T> {
+  const started = Date.now();
+  try {
+    const out = await run();
+    reportAction({ action, status: 200, ms: Date.now() - started, actor: who, business, ...(after ? after(out) : {}) });
+    return out;
+  } catch (err) {
+    const status = typeof (err as { status?: unknown }).status === "number" ? (err as { status: number }).status : 500;
+    reportAction({ action: action === "auth.login" ? "auth.login_failed" : action, status, ms: Date.now() - started, actor: who, business });
+    throw err;
+  }
+}
+
 /** What the sign-in page may offer on this server. */
 authRouter.get("/auth/config", (_req, res) => {
-  res.json({ google: auth.googleEnabled(), support_email: config.SUPPORT_EMAIL ?? null });
+  res.json({
+    google: auth.googleEnabled(),
+    apple: providers.appleEnabled(),
+    microsoft: providers.microsoftEnabled(),
+    phone: providers.phoneEnabled(),
+    telegram: providers.telegramEnabled(),
+    support_email: config.SUPPORT_EMAIL ?? null,
+  });
 });
 
 authRouter.post("/auth/register", async (req, res) => {
-  await auth.register(RegisterBody.parse(req.body), req.ip ?? "");
+  const body = RegisterBody.parse(req.body);
+  await reported("auth.register_requested", { email: body.email, name: body.full_name }, body.business_name, () => auth.register(body, req.ip ?? ""));
   res.status(202).json({ ok: true });
 });
 
 authRouter.post("/auth/register/verify", async (req, res) => {
   const body = TokenBody.parse(req.body);
-  res.status(201).json(await auth.verifySignup(res, body.token, req.get("user-agent") ?? ""));
+  const out = await reported("auth.account_created", {}, null, () => auth.verifySignup(res, body.token, req.get("user-agent") ?? ""), (o) => ({
+    status: 201,
+    actor: { email: o.user.email, name: o.user.full_name, role: o.user.role },
+    business: o.business.name,
+  }));
+  res.status(201).json(out);
 });
 
 authRouter.post("/auth/login", async (req, res) => {
-  res.json(await auth.login(res, LoginBody.parse(req.body), req.ip ?? "", req.get("user-agent") ?? ""));
+  const body = LoginBody.parse(req.body);
+  res.json(
+    await reported("auth.login", { email: body.email }, null, () => auth.login(res, body, req.ip ?? "", req.get("user-agent") ?? ""), (o) => ({
+      actor: { email: o.user.email, name: o.user.full_name, role: o.user.role },
+      business: o.business?.name ?? null,
+    })),
+  );
 });
 
 authRouter.post("/auth/logout", async (req, res) => {
+  const who = await auth.currentSession(token(req.headers.cookie)).catch(() => null);
   await auth.logout(res, token(req.headers.cookie));
+  reportAction({ action: "auth.logout", status: 204, actor: who ? { email: who.user.email, name: who.user.full_name, role: who.user.role } : {}, business: who?.business.name ?? null });
   res.status(204).end();
 });
 
@@ -72,7 +109,9 @@ authRouter.get("/auth/me", async (req, res) => {
 
 /** Always 202, whether or not the address has an account. */
 authRouter.post("/auth/forgot", async (req, res) => {
-  await auth.requestReset(ForgotBody.parse(req.body).email, req.ip ?? "");
+  const { email: forgotEmail } = ForgotBody.parse(req.body);
+  await auth.requestReset(forgotEmail, req.ip ?? "");
+  reportAction({ action: "auth.password_reset_requested", status: 202, actor: { email: forgotEmail } });
   res.status(202).json({ ok: true });
 });
 
@@ -98,4 +137,55 @@ authRouter.get("/auth/google/start", (req, res) => {
 authRouter.get("/auth/google/callback", async (req, res) => {
   const q = req.query as Record<string, string | undefined>;
   res.redirect(302, await auth.googleCallback(res, q, req.headers.cookie, req.get("user-agent") ?? ""));
+});
+
+/* Apple and Microsoft: same two steps as Google. Apple comes back with a form POST. */
+const prefs = (q: Record<string, unknown>) => ({
+  timezone: typeof q.tz === "string" ? q.tz.slice(0, 64) : undefined,
+  currency: typeof q.currency === "string" ? q.currency.slice(0, 3) : undefined,
+});
+for (const p of ["apple", "microsoft"] as const) {
+  authRouter.get(`/auth/${p}/start`, (req, res) => {
+    if (!providers.providerEnabled(p)) {
+      res.redirect(302, `/app#signin?error=${p}_off`);
+      return;
+    }
+    res.redirect(302, providers.providerStart(p, res, prefs(req.query)));
+  });
+}
+authRouter.get("/auth/microsoft/callback", async (req, res) => {
+  const q = req.query as Record<string, string | undefined>;
+  res.redirect(302, await providers.providerCallback("microsoft", res, q, req.headers.cookie, req.get("user-agent") ?? ""));
+});
+authRouter.post("/auth/apple/callback", express.urlencoded({ extended: false, limit: "20kb" }), async (req, res) => {
+  const b = (req.body ?? {}) as Record<string, string | undefined>;
+  // 303 turns the POST into a GET of the app page.
+  res.redirect(303, await providers.providerCallback("apple", res, b, req.headers.cookie, req.get("user-agent") ?? ""));
+});
+
+const PhoneStartBody = z.object({ phone: z.string().trim().min(7).max(24) });
+const PhoneVerifyBody = z.object({
+  phone: z.string().trim().min(7).max(24),
+  code: z.string().regex(/^\d{4,8}$/, "enter the code from the SMS"),
+  timezone: timezone.optional(),
+  currency: currency.optional(),
+});
+authRouter.post("/auth/phone/start", async (req, res) => {
+  await providers.phoneStart(PhoneStartBody.parse(req.body).phone, req.ip ?? "");
+  res.status(202).json({ ok: true });
+});
+authRouter.post("/auth/phone/verify", async (req, res) => {
+  res.json(await providers.phoneVerify(res, PhoneVerifyBody.parse(req.body), req.get("user-agent") ?? ""));
+});
+
+const TelegramStartBody = z.object({ timezone: timezone.optional(), currency: currency.optional() });
+authRouter.post("/auth/telegram/start", async (req, res) => {
+  res.json(await providers.telegramStart(req.ip ?? "", TelegramStartBody.parse(req.body ?? {})));
+});
+authRouter.post("/auth/telegram/poll", async (req, res) => {
+  res.json(await providers.telegramPoll(res, z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{20,64}$/) }).parse(req.body).token, req.get("user-agent") ?? ""));
+});
+authRouter.post("/auth/telegram/webhook", async (req, res) => {
+  const ok = await providers.telegramWebhook(req.get("x-telegram-bot-api-secret-token"), req.body ?? {});
+  res.status(ok ? 200 : 401).end();
 });

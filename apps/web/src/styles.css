@@ -78,6 +78,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 .main{min-width:0;display:flex;flex-direction:column;gap:16px;padding:16px clamp(16px,2.4vw,32px) 32px}
 .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:42px}
 .top .grow{flex:1}
+.language-control{display:inline-flex;align-items:center;gap:5px;color:var(--chrome-dim);font-size:11px}
+.language-control select{border:1px solid #ffffff35;border-radius:8px;background:var(--glass);color:var(--chrome);padding:5px 7px;cursor:pointer}
+.language-control option{color:#172033;background:#fff}
 .menu-btn{display:none;place-items:center;width:40px;height:40px;border:1px solid var(--line);border-radius:12px;background:var(--panel);cursor:pointer;color:var(--fg)}
 .menu-btn svg{width:20px;height:20px}
 .tsearch{display:flex;align-items:center;gap:8px;height:40px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 12px;min-width:0;flex:0 1 380px;color:var(--muted);box-shadow:var(--shadow-sm);transition:border-color .15s,box-shadow .15s}
@@ -320,6 +323,12 @@ table.t tr.click:hover td{background:var(--panel2)}
 .answer.bad{background:var(--red-soft);color:var(--red)}
 .mono{font-family:var(--mono);font-size:12px}
 @media (max-width:900px){.intwrap{grid-template-columns:1fr}.ipanel{position:static}}
+.teamwrap{grid-template-columns:minmax(0,1.8fr) minmax(280px,1fr);align-items:start}
+.teamwrap .inp.sm{padding:5px 8px;font-size:13px;min-width:140px}
+.rolelist{display:flex;flex-direction:column;gap:12px}
+.roleinfo{padding-bottom:10px;border-bottom:1px solid var(--line)}
+.roleinfo:last-of-type{border-bottom:0}
+@media (max-width:900px){.teamwrap{grid-template-columns:1fr}}
 
 /* ---------- narrower screens ---------- */
 @media (max-width:1100px) and (min-width:761px){

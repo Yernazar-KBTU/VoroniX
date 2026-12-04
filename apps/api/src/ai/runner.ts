@@ -6,6 +6,7 @@ import { patchConversation } from "../repositories/conversations.repo.js";
 import { currentTenant } from "../tenancy/context.js";
 import { getOrThrow, pushMessage } from "../services/conversation.service.js";
 import { ClaudeAgent } from "./claude-agent.js";
+import { GeminiAgent } from "./gemini-agent.js";
 import type { AgentEngine } from "./engine.js";
 import { OfflineAgent } from "./offline-agent.js";
 import { VoronixBrainAgent } from "./voronix-brain-agent.js";
@@ -26,16 +27,19 @@ let platformClaude: AgentEngine | null = config.ANTHROPIC_API_KEY ? new ClaudeAg
 
 /** Whether the current business can pick Claude (its own key or the platform's). */
 export const claudeAvailable = (): boolean => ownKey.has(currentTenant()?.id ?? "") || !!platformClaude;
+/** Whether this business connected a Gemini API key. */
+export const geminiAvailable = (): boolean => ownGemini.has(currentTenant()?.id ?? "");
 
 /**
  * The engine that answers this business's chats, by its choice in Business setup:
- * our own VoroniX AI (the default) or Claude.
+ * our own VoroniX AI (the default), Claude, or Gemini.
  */
 export async function engineFor(): Promise<AgentEngine> {
   if (override) return override;
   const { rows } = await pool.query<{ ai_engine: string }>(`SELECT ai_engine FROM business_settings WHERE id = 1`);
   if (rows[0]?.ai_engine === "voronixai") return voronixAi;
   if (rows[0]?.ai_engine === "claude") return ownKey.get(currentTenant()?.id ?? "") ?? platformClaude ?? platform;
+  if (rows[0]?.ai_engine === "gemini") return ownGemini.get(currentTenant()?.id ?? "") ?? platform;
   return platform;
 }
 
@@ -44,10 +48,13 @@ let platform: AgentEngine = createEngine();
 /** Businesses that connected their own Anthropic key on the Integrations page. */
 const ownKey = new Map<string, AgentEngine>();
 const ownKeyText = new Map<string, string>();
+/** Businesses that connected their own Google Gemini API key. */
+const ownGemini = new Map<string, AgentEngine>();
+const ownGeminiText = new Map<string, string>();
 let override: AgentEngine | null = null;
 
 /** The engine that answers for the business of the current request. */
-export const getEngine = (): AgentEngine => override ?? ownKey.get(currentTenant()?.id ?? "") ?? platform;
+export const getEngine = (): AgentEngine => override ?? ownGemini.get(currentTenant()?.id ?? "") ?? ownKey.get(currentTenant()?.id ?? "") ?? platform;
 /** Uses this business's own Claude key, or the platform engine again when key is null. */
 export function setBusinessKey(tenantId: string, key: string | null): void {
   if (key) {
@@ -60,8 +67,20 @@ export function setBusinessKey(tenantId: string, key: string | null): void {
     ownKeyText.delete(tenantId);
   }
 }
+/** Uses a business's Gemini key for Gemini chat replies and AI tools. */
+export function setBusinessGeminiKey(tenantId: string, key: string | null): void {
+  if (key) {
+    ownGemini.set(tenantId, new GeminiAgent(key));
+    ownGeminiText.set(tenantId, key);
+  } else {
+    ownGemini.delete(tenantId);
+    ownGeminiText.delete(tenantId);
+  }
+}
 /** Anthropic key for one-off calls (Ask, Teach) of the current business. */
 export const claudeKey = (): string | undefined => ownKeyText.get(currentTenant()?.id ?? "") ?? config.ANTHROPIC_API_KEY;
+/** Gemini API key for one-off calls of the current business. */
+export const geminiKey = (): string | undefined => ownGeminiText.get(currentTenant()?.id ?? "");
 /** Picks the platform engine again, after the environment changed. */
 export const resetEngine = () => {
   platform = createEngine();
