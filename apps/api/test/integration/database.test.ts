@@ -27,9 +27,9 @@ afterAll(() => pool.end());
 describe("schema", () => {
   it("applies every migration once, in order: shared ones in public, CRM ones in the business schema", async () => {
     const core = await pool.query("SELECT version FROM public.schema_migrations ORDER BY version");
-    expect(core.rows.map((r) => r.version)).toEqual(["001_accounts.sql", "002_roles.sql"]);
+    expect(core.rows.map((r) => r.version)).toEqual(["001_accounts.sql","002_pending_signups.sql", "002_roles.sql"]);
     const own = await pool.query("SELECT version FROM tenant_migrations ORDER BY version");
-    expect(own.rows.map((r) => r.version)).toEqual(["001_init.sql", "002_reporting.sql", "003_brand.sql", "004_integrations.sql", "005_data_quality.sql", "006_reminders.sql", "007_ai_engine.sql", "008_security_audit.sql", "009_payments_security.sql"]);
+    expect(own.rows.map((r) => r.version)).toEqual(["001_init.sql",  "002_reporting.sql", "003_brand.sql", "004_integrations.sql", "005_data_quality.sql", "006_reminders.sql", "007_ai_engine.sql", "008_ai_engine_voronixai.sql", "008_security_audit.sql", "009_payments_security.sql"]);
   });
 
   it("has the 19 CRM tables and 3 reporting views in the business schema, and 4 shared tables in public", async () => {
@@ -45,7 +45,7 @@ describe("schema", () => {
       "master_accounts", "master_services", "masters", "messages", "payment_events", "payment_refunds", "payment_requests", "payments", "services",
     ]);
     expect(own.filter((r) => r.table_type === "VIEW").map((r) => r.table_name)).toEqual(["v_daily_revenue", "v_no_show_by_service", "v_visits_to_close"]);
-    expect((await tables("public")).rows.map((r) => r.table_name)).toEqual(["businesses", "password_resets", "sessions", "users"]);
+    expect((await tables("public")).rows.map((r) => r.table_name)).toEqual(["businesses", "password_resets", "pending_signups", "sessions", "users"]);
   });
 
   it("generates readable ids from sequences", async () => {

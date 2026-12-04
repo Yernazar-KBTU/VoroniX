@@ -155,7 +155,7 @@ export async function createPaymentLink(appointmentId: string, kind: Payment["ki
 
 
 /** Fingerprint of what a request asked for: the same key with another body must not reuse the old answer. */
-function requestHash(parts: Record<string, unknown>): string {
+function paymentRequestHash(parts: Record<string, unknown>): string {
   return createHash("sha256").update(JSON.stringify(parts)).digest("hex");
 }
 
@@ -180,6 +180,9 @@ async function rememberRequest(c: PgClient, key: string, operation: "pay" | "ref
   );
 }
 
+ 
+ 
+ 
 /**
  * The client paid. One transaction: payment -> Paid, visit -> Confirmed,
  * the chat's deal -> Paid, and a note in the chat. Returns the chats to notify.
@@ -196,7 +199,7 @@ export async function markPaid(
     // FOR UPDATE: parallel requests for the same payment wait here, one after another.
     const p = await pays.getPayment(c, paymentId, true);
     if (!p) throw notFound("Payment");
-    const hash = requestHash({ op: "pay", paymentId, method });
+    const hash = paymentRequestHash({ op: "pay", paymentId, method });
     if (idempotencyKey) {
       const earlier = await replayOf(c, idempotencyKey, "pay", paymentId, hash);
       if (earlier) return { payment: earlier, conversations: [] as string[] };
@@ -221,14 +224,14 @@ export async function markPaid(
   if (fresh) bus.publish({ type: "domain", name: "payment.paid", data: { ...result.payment } });
   return result;
 }
-
+ 
 export interface RefundInput {
   amount_kzt?: number; // without it the whole remaining amount is refunded
   reason?: string;
   by?: string; // id of the user who refunds
   idempotencyKey?: string;
 }
-
+ 
 /**
  * Refund. A Paid payment gets a row in payment_refunds (partial refunds allowed, never more than
  * was paid, the database locks the payment row). A Pending payment was never paid, so it is
@@ -238,7 +241,7 @@ export async function refund(paymentId: string, input: RefundInput = {}, db = po
   const result = await tx(async (c) => {
     const p = await pays.getPayment(c, paymentId, true);
     if (!p) throw notFound("Payment");
-    const hash = requestHash({ op: "refund", paymentId, amount: input.amount_kzt ?? null, reason: input.reason ?? null });
+    const hash = paymentRequestHash({ op: "refund", paymentId, amount: input.amount_kzt ?? null, reason: input.reason ?? null });
     if (input.idempotencyKey) {
       const earlier = await replayOf(c, input.idempotencyKey, "refund", paymentId, hash);
       if (earlier) return earlier;
@@ -267,6 +270,8 @@ export async function refund(paymentId: string, input: RefundInput = {}, db = po
   bus.changed("payments");
   return result;
 }
+ 
+ 
 
 /** Full payment taken at the desk. */
 export async function takeFullPayment(appointmentId: string, method = "Card", db = pool): Promise<Payment> {

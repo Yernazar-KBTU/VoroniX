@@ -55,3 +55,4 @@ export function ownRowsOnly<T>(user: { role?: string; master_id?: string | null 
   if (user?.role !== "master") return rows;
   return rows.filter((r) => (r as { master_id?: string }).master_id === user.master_id);
 }
+
