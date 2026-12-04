@@ -45,7 +45,7 @@
 - **Три языка:** весь интерфейс и ответы ИИ на английском, русском и казахском.
 - **Отдельные данные:** у каждого бизнеса своя схема PostgreSQL, часовой пояс и валюта.
 
-<p align="center"><img src="docs/demo-ai-chat.gif" alt="VoroniX AI chat demo" width="100%"></p>
+<p align="center"><img src="docs/demo-ai-chat.webp" alt="VoroniX AI chat demo" width="100%"></p>
 
 ## Как запустить
 

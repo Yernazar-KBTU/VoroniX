@@ -60,7 +60,7 @@ Project documents (aim, objectives, competitors, SWOT, use-case and ER diagrams)
 | **Three languages** | The whole interface and the AI replies in English, Russian and Kazakh. |
 | **Separate data per business** | Each business gets its own PostgreSQL schema, time zone and currency. |
 
-<p align="center"><img src="docs/demo-ai-chat.gif" alt="A client asks in Telegram, the AI reads prices and free times from the CRM database, answers, books the visit and creates the client card" width="100%"></p>
+<p align="center"><img src="docs/demo-ai-chat.webp" alt="A client asks in Telegram, the AI reads prices and free times from the CRM database, answers, books the visit and creates the client card" width="100%"></p>
 
 <details>
 <summary><b>Real screen recording</b> of the same flow in the CRM</summary>

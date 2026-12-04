@@ -45,7 +45,7 @@
 - **Үш тіл:** бүкіл интерфейс пен ЖИ жауаптары ағылшын, орыс және қазақ тілдерінде.
 - **Бөлек деректер:** әр бизнестің өз PostgreSQL схемасы, уақыт белдеуі және валютасы бар.
 
-<p align="center"><img src="docs/demo-ai-chat.gif" alt="VoroniX AI chat demo" width="100%"></p>
+<p align="center"><img src="docs/demo-ai-chat.webp" alt="VoroniX AI chat demo" width="100%"></p>
 
 ## Қалай іске қосу керек
 
