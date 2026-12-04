@@ -9,7 +9,7 @@ Basics of Information Systems, Fall 2026. Every member owns a part of the system
 | Nurzhanov Amirkhan | QA and Scrum master | `apps/api/test/`, `tests/load/run.mjs`, `vitest.config.ts`, `.github/workflows/ci.yml`, `reports/`, `docs/testing.md`, `docs/scrum.md` |
 | Ussenbayeva Alua | Data quality and keys | primary keys and sequences in `001_init.sql`, `005_data_quality.sql`, `lib/errors.ts`, `routes/schemas.ts`, "Needs attention" on the dashboard |
 | Aitakhyn Inzhu | System integration | `integrations/catalog.ts`, `integrations/manager.ts`, `routes/integrations.routes.ts`, `channels/telegram.ts`, `realtime/bus.ts`, `004_integrations.sql`, `pages/integrations.js` |
-| Askarova Akbota | System design and visuals | `docs/demo-logic.md`, `docs/architecture.md`, `docs/images/erd.png`, `docs/images/pipeline.png`, `site/` (demo version) |
+| Askarova Akbota | System design and visuals | `docs/demo-logic.md`, `docs/architecture.md`, `docs/images/erd.png`, `docs/images/pipeline.png`, demo version (now built from `apps/web`) |
 
 ## How the parts depend on each other
 
