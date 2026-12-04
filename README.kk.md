@@ -19,8 +19,8 @@
 
 | | |
 |---|---|
-| **Дәріс уақыты** | LECTURE_TIME |
-| **Топ** | GROUP_NAME |
+| **Дәріс уақыты** | Жұма, 9:00-ден 12:00-ге дейін |
+| **Топ** | INFT3107 Basics of Information Systems |
 | **Команда нөмірі** | 1 (тақырып: CRM for Small Business) |
 | **Жоба** | VoroniX: жазылу арқылы жұмыс істейтін бизнеске арналған ЖИ-CRM |
 | **Курс** | Basics of Information Systems, 2026 жылғы күз, End-term |
@@ -45,7 +45,7 @@
 - **Үш тіл:** бүкіл интерфейс пен ЖИ жауаптары ағылшын, орыс және қазақ тілдерінде.
 - **Бөлек деректер:** әр бизнестің өз PostgreSQL схемасы, уақыт белдеуі және валютасы бар.
 
-<p align="center"><img src="docs/demo-ai-chat.gif" alt="VoroniX AI chat demo" width="100%"></p>
+<p align="center"><img src="docs/demo-ai-chat.webp" alt="VoroniX AI chat demo" width="100%"></p>
 
 ## Қалай іске қосу керек
 

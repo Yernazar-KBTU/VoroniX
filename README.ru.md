@@ -19,8 +19,8 @@
 
 | | |
 |---|---|
-| **Время лекции** | LECTURE_TIME |
-| **Группа** | GROUP_NAME |
+| **Время лекции** | Пятница, с 9:00 до 12:00 |
+| **Группа** | INFT3107 Basics of Information Systems |
 | **Номер команды** | 1 (тема: CRM for Small Business) |
 | **Проект** | VoroniX: ИИ-CRM для бизнеса, который работает по записи |
 | **Курс** | Basics of Information Systems, осень 2026, End-term |
@@ -45,7 +45,7 @@
 - **Три языка:** весь интерфейс и ответы ИИ на английском, русском и казахском.
 - **Отдельные данные:** у каждого бизнеса своя схема PostgreSQL, часовой пояс и валюта.
 
-<p align="center"><img src="docs/demo-ai-chat.gif" alt="VoroniX AI chat demo" width="100%"></p>
+<p align="center"><img src="docs/demo-ai-chat.webp" alt="VoroniX AI chat demo" width="100%"></p>
 
 ## Как запустить
 

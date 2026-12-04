@@ -24,8 +24,8 @@
 
 | | |
 |---|---|
-| **Lecture time** | LECTURE_TIME |
-| **Group** | GROUP_NAME |
+| **Lecture time** | Friday, 9:00 to 12:00 |
+| **Group** | INFT3107 Basics of Information Systems |
 | **Team number** | 1 (topic: CRM for Small Business) |
 | **Project name** | VoroniX: AI CRM for appointment businesses |
 | **Course** | Basics of Information Systems, Fall 2026, End-term |
@@ -60,7 +60,12 @@ Project documents (aim, objectives, competitors, SWOT, use-case and ER diagrams)
 | **Three languages** | The whole interface and the AI replies in English, Russian and Kazakh. |
 | **Separate data per business** | Each business gets its own PostgreSQL schema, time zone and currency. |
 
-<p align="center"><img src="docs/demo-ai-chat.gif" alt="A client writes in Telegram, the AI answers with real prices and free times, creates the client card and books the visit" width="100%"><br><sub>Real recording: a client writes, the AI answers from the database, creates the client card and books the visit.</sub></p>
+<p align="center"><img src="docs/demo-ai-chat.webp" alt="A client asks in Telegram, the AI reads prices and free times from the CRM database, answers, books the visit and creates the client card" width="100%"></p>
+
+<details>
+<summary><b>Real screen recording</b> of the same flow in the CRM</summary>
+<p align="center"><img src="docs/demo-real-recording.gif" alt="Real recording of the CRM: a client writes, the AI answers from the database and books the visit" width="100%"></p>
+</details>
 
 ## How to run it
 
