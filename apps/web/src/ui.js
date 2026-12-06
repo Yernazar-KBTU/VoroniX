@@ -65,7 +65,7 @@ function renderRail() {
         .filter(([k]) => canSee(k))
         .map(([k, l]) => {
           const on = ui.route === k;
-          return `<button type="button" data-go="${k}" class="${on ? "on" : ""}" title="${t(l)}" aria-label="${t(l)}"${on ? ' aria-current="page"' : ""}>${icon(k)}<span class="lbl">${t(l)}</span>${k === "inbox" && needs ? `<span class="badge" aria-label="${needs} waiting">${needs}</span>` : ""}</button>`;
+          return `<button type="button" data-go="${k}" class="${on ? "on" : ""}" title="${t(l)}" aria-label="${t(l)}"${on ? ' aria-current="page"' : ""}>${icon(k)}<span class="lbl">${t(l)}</span>${k === "inbox" && needs ? `<span class="badge" aria-label="${t(`${needs} waiting`)}">${needs}</span>` : ""}</button>`;
         })
         .join(""),
   ).join("");
@@ -75,11 +75,13 @@ function renderRail() {
     .filter(([k]) => canSee(k))
     .map(([k, l]) => `<button type="button" data-go="${k}" class="${ui.route === k ? "on" : ""}"${ui.route === k ? ' aria-current="page"' : ""}>${TAB[k] || l}${k === "inbox" && needs ? `<span class="badge">${needs}</span>` : ""}</button>`)
     .join("");
+  localize($("#stabs"));
   // Quick access on the right: the places an owner jumps to all day.
   const quick = [["inbox", "Chats"], ["calendar", "Calendar"], ["clients", "Clients"], null, ["knowledge", "AI knowledge base"], ["business", "Business setup"]];
   $("#qrail").innerHTML = quick
     .map((q) => (q ? `<button type="button" data-go="${q[0]}" class="${ui.route === q[0] ? "on" : ""}" title="${q[1]}" aria-label="${q[1]}">${icon(q[0])}${q[0] === "inbox" && needs ? `<span class="badge">${needs}</span>` : ""}</button>` : "<hr>"))
     .join("");
+  localize($("#qrail"));
 }
 
 let queued = false;

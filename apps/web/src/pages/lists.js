@@ -37,7 +37,11 @@ export const services = {
 };
 
 export const staff = {
-  head: () => head((biz().staff_label || "Master") + "s", "", `<button class="btn ghost" data-act="import">Import</button><button class="btn create" data-act="newMaster">+ ${t("Add")} ${esc(biz().staff_label ? biz().staff_label.toLowerCase() : t("master").toLowerCase())}</button>`),
+  // The default label "Master" has its own translations; a business's own label is shown as written.
+  head: () => {
+    const own = biz().staff_label && biz().staff_label !== "Master" ? biz().staff_label : "";
+    return head(own ? own + "s" : "Masters", "", `<button class="btn ghost" data-act="import">Import</button><button class="btn create" data-act="newMaster">+ ${own ? `${t("Add")} ${esc(own.toLowerCase())}` : t("Add master")}</button>`);
+  },
   body() {
     const today = ymd(nowLocal());
     return `<div class="panel tw"><table class="t"><thead><tr><th>ID</th><th>Name</th><th>Specialization</th><th>Services</th><th>Working days</th><th>Hours</th><th class="num">Today</th></tr></thead><tbody>${vals("masters")

@@ -179,7 +179,162 @@ Object.assign(KK_INTEGRATIONS, {
   "Paste it here and press Connect. VoroniX sends a live test prompt and selects Gemini for chat replies.": "Кілтті енгізіп, «Қосу» түймесін басыңыз. VoroniX сынақ сұрауын жіберіп, чат жауаптарына Gemini таңдайды.",
 });
 
-const CATALOG = { en: {}, ru: { ...RU, ...RU_EXTRA, ...RU_MORE, ...RU_AUTH, ...RU_INTEGRATIONS, ...RU_MICRO, ...RU_ADMIN, ...RU_AUTH_SAMPLE, ...RU_LAST, ...RU_LANDING_EXTRA, ...RU_SIGNIN, ...RU_TEAM }, kk: { ...KK, ...KK_EXTRA, ...KK_MORE, ...KK_AUTH, ...KK_INTEGRATIONS, ...KK_MICRO, ...KK_PICK, ...KK_ADMIN, ...KK_AUTH_SAMPLE, ...KK_LAST, ...KK_LANDING_EXTRA, ...KK_SIGNIN, ...KK_TEAM } };
+// Interface copy that was still English on the final exam check (2026-12-06):
+// windows, dashboard lists, payment kinds and statuses.
+const RU_EXAM = {
+  "Waiting for a person": "Ждут сотрудника", "Unpaid prepayments": "Неоплаченные предоплаты", "Visits to close": "Незакрытые записи", "No-shows, 30 days": "Неявки за 30 дней",
+  "Open card": "Открыть карточку", "A chat appears here when its deal stage changes.": "Чат появится здесь, когда изменится этап сделки.", "Revenue this month:": "Выручка за месяц:", "+ New booking": "+ Новая запись",
+  "Start": "Начало", "none": "нет", "Take full payment": "Принять полную оплату", "No visits yet": "Записей пока нет", "Book a visit": "Записать на приём", "Book": "Записать",
+  "Starts": "Начало", "Ends": "Конец", "Title": "Заголовок", "Content. Write it the way you would explain it to a new administrator.": "Содержание. Напишите так, как объяснили бы новому администратору.",
+  "Simulates a client who writes to the business from a messenger. Real messages arrive from the messengers you connect on the Integrations page.": "Имитирует клиента, который пишет бизнесу из мессенджера. Настоящие сообщения приходят из мессенджеров, подключённых на странице «Интеграции».",
+  "Messenger": "Мессенджер", "Contact name in the messenger": "Имя контакта в мессенджере", "First message from the client": "Первое сообщение клиента", "Start chat": "Начать чат", "e.g. alex_k": "например, alex_k",
+  "Notes (the AI sees them)": "Заметки (их видит ИИ)", "New client": "Новый клиент", "Duration, min (15–240)": "Длительность, мин (15–240)", "Active (the AI can offer it)": "Активна (ИИ может её предлагать)",
+  "Services this person does (bridge table master_services)": "Услуги сотрудника (связующая таблица master_services)", "Active (deactivate instead of deleting, so old bookings keep their master)": "Активен (отключайте вместо удаления, чтобы старые записи сохранили сотрудника)",
+  "New knowledge entry": "Новая запись в базе знаний", "Import data": "Импорт данных",
+  "Upload your price list, staff schedule, client list, rules or FAQ in any common format, or paste them. The CRM shows what it found, you untick what you do not need, and everything is saved at once. Importing the same file again updates rows instead of duplicating them.": "Загрузите прайс-лист, график сотрудников, список клиентов, правила или ответы на частые вопросы в любом обычном формате или вставьте их. CRM покажет, что нашла, вы снимете лишние галочки, и всё сохранится сразу. Повторный импорт того же файла обновляет строки, а не дублирует их.",
+  "Drop files here": "Перетащите файлы сюда", "Choose files": "Выбрать файлы", "Excel (.xlsx), CSV, Word (.docx), text, JSON. PDF files and photos need Claude: add a Claude key in Integrations.": "Excel (.xlsx), CSV, Word (.docx), текст, JSON. Для PDF и фото нужен Claude: добавьте ключ Claude в «Интеграциях».",
+  "Or paste a table or text": "Или вставьте таблицу или текст", "Read data": "Прочитать данные", "Copy rows from Excel or Google Sheets, a price list, your team's schedule, rules or answers to common questions, and paste them here.": "Скопируйте строки из Excel или Google Таблиц, прайс-лист, график команды, правила или ответы на частые вопросы и вставьте сюда.",
+  "For example: 15% off on weekdays before 2 pm until the end of the month. If a client is more than 15 minutes late, the visit moves to the next free time. Our slogan: Look sharp, feel great.": "Например: скидка 15% по будням до 14:00 до конца месяца. Если клиент опаздывает больше чем на 15 минут, запись переносится на следующее свободное время. Наш слоган: выгляди стильно, чувствуй себя отлично.",
+  "e.g. How long does a first visit take, and how much is it?": "например: сколько длится первый визит и сколько он стоит?",
+  "Confirmed": "Подтверждено", "Cancelled": "Отменено", "Spam": "Спам", "Admin": "Администратор", "prepayment": "предоплата", "full": "полная оплата", "Card": "Карта", "Cash": "Наличные", "Kaspi QR": "Kaspi QR",
+  "Masters": "Мастера", "SQL query": "SQL-запрос", "Sections": "Разделы", "Pages in this section": "Страницы раздела", "Month": "Месяц",
+  "Set VORONIX_AI_URL on the server to connect VoroniX AI.": "Чтобы подключить VoroniX AI, задайте VORONIX_AI_URL на сервере.",
+  "Connect": "Подключить", "How to connect": "Как подключить", "Connect messengers, AI, payments and your calendar. Most take one token and one click.": "Подключите мессенджеры, ИИ, оплату и календарь. Обычно нужен один токен и один клик.",
+  "Replies from the AI and from administrators in Chats go back to the client in Telegram.": "Ответы ИИ и администраторов из раздела «Чаты» уходят клиенту в Telegram.",
+  "Included in VoroniX. You can connect your own Anthropic key instead if you want the AI usage billed to you.": "Входит в VoroniX. Можно подключить свой ключ Anthropic, если хотите, чтобы оплата за ИИ шла на ваш счёт.",
+  "Test": "Проверить", "Disconnect": "Отключить", "Copy": "Копировать", "Loading integrations…": "Загрузка интеграций…", "Main menu": "Главное меню",
+  "This replaces every table with the demo barbershop data. Chats, clients and bookings you added will be lost.": "Все таблицы заменятся данными демо-барбершопа. Добавленные вами чаты, клиенты и записи пропадут.",
+  "Reset": "Сбросить", "Loading demo data…": "Загрузка демо-данных…", "The server is rebuilding every table.": "Сервер заново создаёт все таблицы.",
+  "Read again": "Прочитать заново", "Staff with no services listed do every service (you can change it on the Staff page)": "Сотрудники без списка услуг делают все услуги (это можно изменить на странице «Сотрудники»)",
+  "Nothing to import was found. Check that the file has a header row (for example Name, Price, Duration) or paste the data as text.": "Ничего для импорта не найдено. Проверьте, что в файле есть строка заголовков (например, Name, Price, Duration), или вставьте данные текстом.",
+  "Business setup": "Настройки бизнеса", "Field": "Поле", "New value": "Новое значение", "Now": "Сейчас", "Knowledge for the AI": "Знания для ИИ", "Text": "Текст", "updates": "обновит", "already in the CRM": "уже есть в CRM", "Days": "Дни",
+  "Reading the text…": "Читаю текст…",
+  "Back to AI autopilot": "Чат возвращён автопилоту ИИ", "Chat deleted": "Чат удалён", "Demo data loaded": "Демо-данные загружены", "Entry deleted": "Запись удалена", "Payment recorded": "Оплата записана", "Refund recorded": "Возврат записан",
+  "Add a file or paste something first": "Сначала добавьте файл или вставьте данные", "Client saved": "Клиент сохранён", "Copied": "Скопировано", "Select the text and copy it": "Выделите текст и скопируйте его", "Service saved": "Услуга сохранена",
+  "Title and content are required": "Нужны заголовок и содержание", "Booking saved": "Запись сохранена", "Your role is not allowed to do this.": "Вашей роли это действие недоступно.",
+};
+
+const KK_EXAM = {
+  "Waiting for a person": "Маманды күтуде", "Unpaid prepayments": "Төленбеген алдын ала төлемдер", "Visits to close": "Жабылмаған жазбалар", "No-shows, 30 days": "30 күндегі келмегендер",
+  "Open card": "Карточканы ашу", "A chat appears here when its deal stage changes.": "Мәміле кезеңі өзгергенде чат осында пайда болады.", "Revenue this month:": "Осы айдағы кіріс:", "+ New booking": "+ Жаңа жазба",
+  "Start": "Басталуы", "none": "жоқ", "Take full payment": "Толық төлемді қабылдау", "No visits yet": "Әзірге жазба жоқ", "Book a visit": "Жазбаға тіркеу", "Book": "Жазу",
+  "Starts": "Басталуы", "Ends": "Аяқталуы", "Title": "Тақырып", "Content. Write it the way you would explain it to a new administrator.": "Мазмұны. Жаңа әкімшіге түсіндіргендей жазыңыз.",
+  "Simulates a client who writes to the business from a messenger. Real messages arrive from the messengers you connect on the Integrations page.": "Бизнеске мессенджерден жазатын клиентті модельдейді. Нағыз хабарламалар «Интеграциялар» бетінде қосылған мессенджерлерден келеді.",
+  "Messenger": "Мессенджер", "Contact name in the messenger": "Мессенджердегі контакт аты", "First message from the client": "Клиенттің алғашқы хабарламасы", "Start chat": "Чатты бастау", "e.g. alex_k": "мысалы, alex_k",
+  "Notes (the AI sees them)": "Ескертпелер (ЖИ оларды көреді)", "New client": "Жаңа клиент", "Duration, min (15–240)": "Ұзақтығы, мин (15–240)", "Active (the AI can offer it)": "Белсенді (ЖИ ұсына алады)",
+  "Services this person does (bridge table master_services)": "Қызметкер көрсететін қызметтер (master_services байланыс кестесі)", "Active (deactivate instead of deleting, so old bookings keep their master)": "Белсенді (ескі жазбалар маманын сақтауы үшін жоймай, өшіріңіз)",
+  "New knowledge entry": "Білім қорына жаңа жазба", "Import data": "Деректерді импорттау",
+  "Upload your price list, staff schedule, client list, rules or FAQ in any common format, or paste them. The CRM shows what it found, you untick what you do not need, and everything is saved at once. Importing the same file again updates rows instead of duplicating them.": "Прайс-лист, қызметкерлер кестесі, клиенттер тізімі, ережелер немесе жиі қойылатын сұрақтарды кез келген әдеттегі форматта жүктеңіз не қойыңыз. CRM тапқанын көрсетеді, қажетсізінен белгіні алып тастайсыз, бәрі бірден сақталады. Сол файлды қайта импорттау жолдарды қайталамай, жаңартады.",
+  "Drop files here": "Файлдарды осында сүйреңіз", "Choose files": "Файлдарды таңдау", "Excel (.xlsx), CSV, Word (.docx), text, JSON. PDF files and photos need Claude: add a Claude key in Integrations.": "Excel (.xlsx), CSV, Word (.docx), мәтін, JSON. PDF файлдары мен фотоларға Claude керек: «Интеграциялар» бөлімінде Claude кілтін қосыңыз.",
+  "Or paste a table or text": "Немесе кестені не мәтінді қойыңыз", "Read data": "Деректерді оқу", "Copy rows from Excel or Google Sheets, a price list, your team's schedule, rules or answers to common questions, and paste them here.": "Excel не Google Sheets жолдарын, прайс-листті, команда кестесін, ережелерді немесе жиі сұрақтарға жауаптарды көшіріп, осында қойыңыз.",
+  "For example: 15% off on weekdays before 2 pm until the end of the month. If a client is more than 15 minutes late, the visit moves to the next free time. Our slogan: Look sharp, feel great.": "Мысалы: ай соңына дейін жұмыс күндері 14:00-ге дейін 15% жеңілдік. Клиент 15 минуттан артық кешіксе, жазба келесі бос уақытқа ауысады. Біздің ұран: сәнді көрін, жақсы сезін.",
+  "e.g. How long does a first visit take, and how much is it?": "мысалы: алғашқы келу қанша уақыт алады және қанша тұрады?",
+  "Confirmed": "Расталды", "Cancelled": "Бас тартылды", "Spam": "Спам", "Admin": "Әкімші", "prepayment": "алдын ала төлем", "full": "толық төлем", "Card": "Карта", "Cash": "Қолма-қол", "Kaspi QR": "Kaspi QR",
+  "Masters": "Шеберлер", "SQL query": "SQL сұрауы", "Sections": "Бөлімдер", "Pages in this section": "Бөлім беттері", "Month": "Ай",
+  "Set VORONIX_AI_URL on the server to connect VoroniX AI.": "VoroniX AI қосу үшін серверде VORONIX_AI_URL орнатыңыз.",
+  "Connect": "Қосу", "How to connect": "Қалай қосуға болады", "Connect messengers, AI, payments and your calendar. Most take one token and one click.": "Мессенджерлерді, ЖИ-ді, төлемдерді және күнтізбені қосыңыз. Көбіне бір токен мен бір басу жеткілікті.",
+  "Main menu": "Негізгі мәзір",
+  "This replaces every table with the demo barbershop data. Chats, clients and bookings you added will be lost.": "Барлық кесте демо шаштараз деректерімен ауыстырылады. Сіз қосқан чаттар, клиенттер мен жазбалар жойылады.",
+  "Reset": "Қалпына келтіру", "Loading demo data…": "Демо деректер жүктелуде…", "The server is rebuilding every table.": "Сервер барлық кестені қайта құрып жатыр.",
+  "Read again": "Қайта оқу", "Staff with no services listed do every service (you can change it on the Staff page)": "Қызметтері көрсетілмеген қызметкерлер барлық қызметті атқарады (оны «Қызметкерлер» бетінде өзгертуге болады)",
+  "Nothing to import was found. Check that the file has a header row (for example Name, Price, Duration) or paste the data as text.": "Импорттайтын ештеңе табылмады. Файлда тақырып жолы бар екенін тексеріңіз (мысалы, Name, Price, Duration) немесе деректерді мәтін түрінде қойыңыз.",
+  "Business setup": "Бизнес параметрлері", "Field": "Өріс", "New value": "Жаңа мән", "Now": "Қазір", "Knowledge for the AI": "ЖИ үшін білім", "Text": "Мәтін", "updates": "жаңартады", "already in the CRM": "CRM-де бар", "Days": "Күндер",
+  "Reading the text…": "Мәтін оқылуда…",
+  "Back to AI autopilot": "Чат ЖИ автопилотына қайтарылды", "Chat deleted": "Чат жойылды", "Demo data loaded": "Демо деректер жүктелді", "Entry deleted": "Жазба жойылды", "Payment recorded": "Төлем жазылды", "Refund recorded": "Қайтару жазылды",
+  "Add a file or paste something first": "Алдымен файл қосыңыз немесе деректерді қойыңыз", "Client saved": "Клиент сақталды", "Saved": "Сақталды", "Service saved": "Қызмет сақталды",
+  "Title and content are required": "Тақырып пен мазмұн қажет", "Booking saved": "Жазба сақталды", "Your role is not allowed to do this.": "Сіздің рөліңізге бұл әрекет рұқсат етілмеген.",
+};
+
+const KK_MONTHS = ["қаңтар", "ақпан", "наурыз", "сәуір", "мамыр", "маусым", "шілде", "тамыз", "қыркүйек", "қазан", "қараша", "желтоқсан"];
+const KK_WEEKDAYS = ["жексенбі", "дүйсенбі", "сейсенбі", "сәрсенбі", "бейсенбі", "жұма", "сенбі"];
+const KK_WEEKDAYS_SHORT = ["жс", "дс", "сс", "ср", "бс", "жм", "сн"];
+
+/**
+ * Dates in the interface language. Browsers often have no Kazakh date names
+ * (they print "M12 6, Sun"), so Kazakh is written out by hand.
+ * opts: { weekday: "long" | "short", month: "long", day: true, year: true }
+ */
+export function formatDate(d, opts = {}) {
+  const lang = getLanguage();
+  if (lang !== "kk") {
+    const o = {};
+    if (opts.weekday) o.weekday = opts.weekday;
+    if (opts.year) o.year = "numeric";
+    if (opts.month) o.month = "long";
+    if (opts.day) o.day = "numeric";
+    return new Intl.DateTimeFormat(lang, o).format(d);
+  }
+  const date = [opts.year ? `${d.getFullYear()} ж.` : "", opts.day ? d.getDate() : "", opts.month ? KK_MONTHS[d.getMonth()] : ""].filter(Boolean).join(" ");
+  const wd = opts.weekday ? (opts.weekday === "short" ? KK_WEEKDAYS_SHORT : KK_WEEKDAYS)[d.getDay()] : "";
+  return [date, wd].filter(Boolean).join(", ");
+}
+
+/** Russian plural: 1 запись, 2 записи, 5 записей. */
+function ruPlural(n, one, few, many) {
+  const a = Math.abs(n) % 100;
+  const b = a % 10;
+  if (a > 10 && a < 20) return many;
+  if (b === 1) return one;
+  if (b >= 2 && b <= 4) return few;
+  return many;
+}
+
+const DAY_SHORT = { ru: { Sun: "Вс", Mon: "Пн", Tue: "Вт", Wed: "Ср", Thu: "Чт", Fri: "Пт", Sat: "Сб" }, kk: { Sun: "Жс", Mon: "Дс", Tue: "Сс", Wed: "Ср", Thu: "Бс", Fri: "Жм", Sat: "Сн" } };
+
+/**
+ * Text built from numbers and names ("25 completed visits", "New · 1").
+ * Each rule: a pattern on the whole English text and a function per language.
+ */
+const PATTERNS = [
+  [/^(\d+) completed visits?$/, { ru: (m) => `${m[1]} ${ruPlural(+m[1], "завершённая запись", "завершённые записи", "завершённых записей")}`, kk: (m) => `${m[1]} аяқталған жазба` }],
+  [/^from (\d+) completed visits?\.$/, { ru: (m) => `по ${m[1]} ${ruPlural(+m[1], "завершённой записи", "завершённым записям", "завершённым записям")}.`, kk: (m) => `${m[1]} аяқталған жазбадан.` }],
+  [/^(\d+) of (\d+) without a human$/, { ru: (m) => `${m[1]} из ${m[2]} без сотрудника`, kk: (m) => `${m[2]} ішінен ${m[1]} маман қатыспай` }],
+  [/^(\d+) missed of (\d+) visits?$/, { ru: (m) => `${m[1]} ${ruPlural(+m[1], "пропущена", "пропущены", "пропущено")} из ${m[2]}`, kk: (m) => `${m[2]} жазбаның ${m[1]} келмеді` }],
+  [/^(.+) from completed visits$/, { ru: (m) => `${m[1]} по завершённым записям`, kk: (m) => `${m[1]} аяқталған жазбалардан` }],
+  [/^best day (.+)$/, { ru: (m) => `лучший день ${m[1]}`, kk: (m) => `үздік күн ${m[1]}` }],
+  [/^(.+) · via (.+)$/, { ru: (m) => `${m[1]} · через ${t(m[2])}`, kk: (m) => `${m[1]} · ${t(m[2])} арқылы` }],
+  [/^Today (\d\d:\d\d) · (.+)$/, { ru: (m) => `Сегодня ${m[1]} · ${t(m[2])}`, kk: (m) => `Бүгін ${m[1]} · ${t(m[2])}` }],
+  [/^(\d{4}-\d\d-\d\d \d\d:\d\d) · (.+)$/, { ru: (m) => `${m[1]} · ${t(m[2])}`, kk: (m) => `${m[1]} · ${t(m[2])}` }],
+  [/^(.+) · no client card yet$/, { ru: (m) => `${m[1]} · карточки клиента пока нет`, kk: (m) => `${m[1]} · клиент карточкасы әлі жоқ` }],
+  [/^(.+) · day off$/, { ru: (m) => `${m[1]} · выходной`, kk: (m) => `${m[1]} · демалыс` }],
+  [/^Services, prices and free slots from the database, plus (\d+) knowledge base entr(?:y|ies)\.$/, { ru: (m) => `Услуги, цены и свободное время из базы, а также ${m[1]} ${ruPlural(+m[1], "запись", "записи", "записей")} базы знаний.`, kk: (m) => `Дерекқордағы қызметтер, бағалар және бос уақыт, сондай-ақ білім қорының ${m[1]} жазбасы.` }],
+  [/^(\d+) entr(?:y|ies) · ([\d,]+) characters?$/, { ru: (m) => `${m[1]} ${ruPlural(+m[1], "запись", "записи", "записей")} · ${m[2].replace(/,/g, " ")} символов`, kk: (m) => `${m[1]} жазба · ${m[2].replace(/,/g, " ")} таңба` }],
+  [/^(\d+) min$/, { ru: (m) => `${m[1]} мин`, kk: (m) => `${m[1]} мин` }],
+  [/^Showing (\d+) of (\d+) rows$/, { ru: (m) => `Показано ${m[1]} из ${m[2]} строк`, kk: (m) => `${m[2]} жолдың ${m[1]} көрсетілді` }],
+  [/^(\d+) of (\d+) connected$/, { ru: (m) => `Подключено ${m[1]} из ${m[2]}`, kk: (m) => `${m[2]} ішінен ${m[1]} қосылған` }],
+  [/^(\d+) waiting$/, { ru: (m) => `${m[1]} ждут`, kk: (m) => `${m[1]} күтуде` }],
+  [/^Spent (.+) · (\d+) no-shows?$/, { ru: (m) => `Потрачено ${m[1]} · неявок: ${m[2]}`, kk: (m) => `Жұмсалды ${m[1]} · келмеген: ${m[2]}` }],
+  [/^Price, ([A-Z]{3}) \(more than 0\)$/, { ru: (m) => `Цена, ${m[1]} (больше 0)`, kk: (m) => `Бағасы, ${m[1]} (0-ден көп)` }],
+  [/^Prepayment needed from price, ([A-Z]{3})$/, { ru: (m) => `Предоплата нужна от цены, ${m[1]}`, kk: (m) => `Алдын ала төлем қажет баға, ${m[1]}` }],
+  [/^(\d+) of (\d+) selected$/, { ru: (m) => `Выбрано ${m[1]} из ${m[2]}`, kk: (m) => `${m[2]} ішінен ${m[1]} таңдалды` }],
+  [/^Import (\d+) items?$/, { ru: (m) => `Импортировать: ${m[1]}`, kk: (m) => `Импорттау: ${m[1]}` }],
+  [/^Read by built-in reader$/, { ru: () => "Прочитано встроенным модулем", kk: () => "Кіріктірілген модульмен оқылды" }],
+  [/^Read by (.+)$/, { ru: (m) => `Прочитал ${m[1]}`, kk: (m) => `${m[1]} оқыды` }],
+  [/^Reading (\d+) files?…$/, { ru: (m) => `Читаю файлы: ${m[1]}…`, kk: (m) => `Файлдар оқылуда: ${m[1]}…` }],
+  [/^Showing (\d+) of (\d+)\. The rest are imported the same way\.$/, { ru: (m) => `Показано ${m[1]} из ${m[2]}. Остальные импортируются так же.`, kk: (m) => `${m[2]} ішінен ${m[1]} көрсетілді. Қалғаны да солай импортталады.` }],
+  [/^Booked (AP-\d+)$/, { ru: (m) => `Записано: ${m[1]}`, kk: (m) => `Жазылды: ${m[1]}` }],
+  [/^(AP-\d+) marked (.+)$/, { ru: (m) => `${m[1]}: ${t(m[2])}`, kk: (m) => `${m[1]}: ${t(m[2])}` }],
+  [/^Saved (\d+)\. The AI uses it from the next message\.$/, { ru: (m) => `Сохранено: ${m[1]}. ИИ начнёт использовать это со следующего сообщения.`, kk: (m) => `Сақталды: ${m[1]}. ЖИ мұны келесі хабарламадан бастап пайдаланады.` }],
+  // "Mon Tue Wed" (working days) and "All (4)", "New · 1" (a known label with a count)
+  [/^(?:(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat)(?: |$))+$/, { ru: (m) => m[0].split(" ").map((d) => DAY_SHORT.ru[d]).join(" "), kk: (m) => m[0].split(" ").map((d) => DAY_SHORT.kk[d]).join(" ") }],
+  [/^(.+) \((\d+)\)$/, { ru: (m) => (t(m[1]) !== m[1] ? `${t(m[1])} (${m[2]})` : null), kk: (m) => (t(m[1]) !== m[1] ? `${t(m[1])} (${m[2]})` : null) }],
+  [/^(.+) · (\d+)$/, { ru: (m) => (t(m[1]) !== m[1] ? `${t(m[1])} · ${m[2]}` : null), kk: (m) => (t(m[1]) !== m[1] ? `${t(m[1])} · ${m[2]}` : null) }],
+];
+
+function byPattern(text) {
+  const lang = getLanguage();
+  if (lang === "en") return null;
+  for (const [re, fns] of PATTERNS) {
+    const m = re.exec(text);
+    if (m) {
+      const out = fns[lang]?.(m);
+      if (out) return out;
+    }
+  }
+  return null;
+}
+
+const CATALOG = { en: {}, ru: { ...RU, ...RU_EXTRA, ...RU_MORE, ...RU_AUTH, ...RU_INTEGRATIONS, ...RU_MICRO, ...RU_ADMIN, ...RU_AUTH_SAMPLE, ...RU_LAST, ...RU_LANDING_EXTRA, ...RU_SIGNIN, ...RU_TEAM, ...RU_EXAM }, kk: { ...KK, ...KK_EXTRA, ...KK_MORE, ...KK_AUTH, ...KK_INTEGRATIONS, ...KK_MICRO, ...KK_PICK, ...KK_ADMIN, ...KK_AUTH_SAMPLE, ...KK_LAST, ...KK_LANDING_EXTRA, ...KK_SIGNIN, ...KK_TEAM, ...KK_EXAM } };
 export function getLanguage() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
@@ -188,7 +343,7 @@ export function getLanguage() {
   const browser = (navigator.language || "en").slice(0, 2).toLowerCase();
   return browser === "kk" || browser === "ru" ? browser : "en";
 }
-export function t(text) { return CATALOG[getLanguage()]?.[text] || text; }
+export function t(text) { return CATALOG[getLanguage()]?.[text] || byPattern(text) || text; }
 
 function translatedText(text) {
   const trimmed = text.trim();

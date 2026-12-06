@@ -5,7 +5,7 @@ import { api } from "../api.js";
 import { S, active, apptEnd, biz, cli, meta, mst, revenueOf, svc, vals } from "../store.js";
 import { render } from "../ui.js";
 import { addDays, businessCurrency, count, esc, head, money, msIcon, nowLocal, parseDT, pill, ymd } from "../util.js";
-import { getLanguage, t } from "../i18n.js";
+import { formatDate, getLanguage, t } from "../i18n.js";
 
 const KI = {
   today: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="m9 14.5 2 2 4-4"/>',
@@ -111,8 +111,7 @@ function greeting() {
 export const dashboard = {
   head() {
     const n = nowLocal();
-    const locale = getLanguage() === "kk" ? "kk-KZ" : getLanguage();
-    const date = new Intl.DateTimeFormat(locale, { weekday: "long", month: "long", day: "numeric" }).format(n);
+    const date = formatDate(n, { weekday: "long", month: "long", day: true });
     const businessName = esc(biz().name || t("your business"));
     const subtitle = getLanguage() === "en" ? `${date} at ${businessName}` : `${date}, ${businessName}`;
     return head(greeting(), subtitle, `<button class="btn create" data-act="newAppt">+ ${t("New booking")}</button>`);
@@ -150,7 +149,7 @@ export const dashboard = {
     <div class="kpi r">${ki("noshow")}<span class="k">No-shows, 30 days</span><span class="v">${nsr}%</span><span class="s">${noShows} missed of ${count(last30.length, "visit")}</span></div>
   </div>
   <div class="grid g2">
-    <section class="panel"><div class="ph"><h3>${t("Today")} · ${new Intl.DateTimeFormat(getLanguage() === "kk" ? "kk-KZ" : getLanguage(), { weekday: "short" }).format(now)} ${today}</h3><span class="grow"></span><button class="btn sm" data-go="calendar">Open calendar</button></div>
+    <section class="panel"><div class="ph"><h3>${t("Today")} · ${formatDate(now, { weekday: "short" })} ${today}</h3><span class="grow"></span><button class="btn sm" data-go="calendar">Open calendar</button></div>
       <div class="list">${
         tod.length
           ? tod.map((a) => `<div class="li click" data-appt="${a.id}" style="cursor:pointer"><span class="time">${a.start_datetime.slice(11)}</span><div class="grow"><div class="ell"><b>${esc(cli(a.client_id)?.display_name || a.client_id)}</b> · ${esc(svc(a.service_code)?.name || a.service_code)}</div><div class="muted small">${esc(mst(a.master_id)?.full_name || "")} · via ${esc(a.source || "")}</div></div>${pill(a.status)}</div>`).join("")
