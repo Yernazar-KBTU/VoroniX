@@ -2,7 +2,8 @@
 
 import { PAGES } from "./pages/index.js";
 import { S, aiBusy, biz, meta, vals } from "./store.js";
-import { $, businessZone, esc, hm, nowLocal } from "./util.js";
+import { $, businessZone, esc, hm, money, nowLocal, pill } from "./util.js";
+import { api } from "./api.js";
 import { getLanguage, localize, t } from "./i18n.js";
 
 /** UI state that survives re-renders. */
@@ -45,7 +46,7 @@ const TAB = { business: "Setup", knowledge: "Knowledge base", team: "Team" };
 
 /** The database page exists only where the server allows the SQL console (teaching setups); the team page is for owners. */
 export const canSee = (route) =>
-  Boolean(PAGES[route]) && (route !== "database" || Boolean(meta.features?.sql_console)) && (route !== "team" || meta.user?.role === "owner");
+  Boolean(PAGES[route]) && (route !== "database" || Boolean(meta.features?.sql_console)) && (route !== "team" || meta.user?.role === "owner") && (route !== "business" || !meta.user || meta.user.role === "owner");
 
 export function go(r) {
   if (location.hash !== "#" + r) location.hash = r;
@@ -64,7 +65,7 @@ function renderRail() {
         .filter(([k]) => canSee(k))
         .map(([k, l]) => {
           const on = ui.route === k;
-          return `<button type="button" data-go="${k}" class="${on ? "on" : ""}" title="${t(l)}" aria-label="${t(l)}"${on ? ' aria-current="page"' : ""}>${icon(k)}<span class="lbl">${t(l)}</span>${k === "inbox" && needs ? `<span class="badge" aria-label="${needs} waiting">${needs}</span>` : ""}</button>`;
+          return `<button type="button" data-go="${k}" class="${on ? "on" : ""}" title="${t(l)}" aria-label="${t(l)}"${on ? ' aria-current="page"' : ""}>${icon(k)}<span class="lbl">${t(l)}</span>${k === "inbox" && needs ? `<span class="badge" aria-label="${t(`${needs} waiting`)}">${needs}</span>` : ""}</button>`;
         })
         .join(""),
   ).join("");
@@ -74,11 +75,13 @@ function renderRail() {
     .filter(([k]) => canSee(k))
     .map(([k, l]) => `<button type="button" data-go="${k}" class="${ui.route === k ? "on" : ""}"${ui.route === k ? ' aria-current="page"' : ""}>${TAB[k] || l}${k === "inbox" && needs ? `<span class="badge">${needs}</span>` : ""}</button>`)
     .join("");
+  localize($("#stabs"));
   // Quick access on the right: the places an owner jumps to all day.
   const quick = [["inbox", "Chats"], ["calendar", "Calendar"], ["clients", "Clients"], null, ["knowledge", "AI knowledge base"], ["business", "Business setup"]];
   $("#qrail").innerHTML = quick
     .map((q) => (q ? `<button type="button" data-go="${q[0]}" class="${ui.route === q[0] ? "on" : ""}" title="${q[1]}" aria-label="${q[1]}">${icon(q[0])}${q[0] === "inbox" && needs ? `<span class="badge">${needs}</span>` : ""}</button>` : "<hr>"))
     .join("");
+  localize($("#qrail"));
 }
 
 let queued = false;
@@ -179,11 +182,7 @@ export function initChrome() {
       render();
     }
   });
-  $("#gsearch").addEventListener("input", (e) => {
-    ui.gq = e.target.value.trim().toLowerCase();
-    if (ui.gq && ui.route !== "clients") go("clients");
-    else scheduleRender();
-  });
+  initSearch();
   // The business's own clock, not the browser's: visits are booked in its time zone.
   const tick = () => {
     const n = nowLocal();
@@ -198,6 +197,80 @@ export function initChrome() {
   };
   setInterval(tick, 20000);
   tick();
+}
+
+/* ---------- global search: clients, services and visits ---------- */
+
+let searchSeq = 0;
+
+function searchBox() {
+  let box = $("#gsearchResults");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "gsearchResults";
+    box.className = "gsr";
+    box.setAttribute("role", "listbox");
+    $("#gsearch").closest(".tsearch").append(box);
+  }
+  return box;
+}
+
+function closeSearch() {
+  const box = $("#gsearchResults");
+  if (box) box.hidden = true;
+}
+
+function renderSearch(r) {
+  const group = (title, rows) => (rows.length ? `<div class="gsr-h">${esc(title)}</div>${rows.join("")}` : "");
+  const html =
+    group(t("Clients"), r.clients.map((c) => `<button type="button" class="gsr-i" data-client="${esc(c.id)}"><b>${esc(c.display_name)}</b><span>${esc(c.phone || c.id)}</span></button>`)) +
+    group(t("Services"), r.services.map((s) => `<button type="button" class="gsr-i" data-service="${esc(s.id)}"><b>${esc(s.name)}</b><span>${money(s.price_kzt)} · ${s.duration_min} ${t("min")}</span></button>`)) +
+    group(t("Visits"), r.visits.map((a) => `<button type="button" class="gsr-i" data-appt="${esc(a.id)}"><b>${esc(a.client)} · ${esc(a.service)}</b><span>${esc(a.start_datetime)} · ${esc(a.master)} ${pill(a.status)}</span></button>`));
+  const box = searchBox();
+  box.innerHTML = html || `<div class="gsr-empty">${t("No results")}</div>`;
+  box.hidden = false;
+  localize(box);
+}
+
+async function runSearch(q) {
+  const seq = ++searchSeq;
+  try {
+    const r = await api.get(`/search?q=${encodeURIComponent(q)}`);
+    if (seq === searchSeq) renderSearch(r);
+  } catch {
+    if (seq === searchSeq) closeSearch();
+  }
+}
+
+function initSearch() {
+  const input = $("#gsearch");
+  let timer = 0;
+  input.addEventListener("input", () => {
+    const q = input.value.trim();
+    clearTimeout(timer);
+    searchSeq++;
+    if (!q && ui.gq) {
+      ui.gq = "";
+      scheduleRender();
+    }
+    if (q.length < 2) return closeSearch();
+    timer = setTimeout(() => runSearch(q), 200);
+  });
+  // Enter opens the full client list filtered by the same text.
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") return closeSearch();
+    if (e.key !== "Enter") return;
+    closeSearch();
+    ui.gq = input.value.trim().toLowerCase();
+    if (ui.route !== "clients") go("clients");
+    else scheduleRender();
+  });
+  input.addEventListener("focus", () => {
+    if (input.value.trim().length >= 2 && $("#gsearchResults")?.innerHTML) $("#gsearchResults").hidden = false;
+  });
+  document.addEventListener("click", (e) => {
+    if (e.target.closest(".gsr-i") || !e.target.closest(".tsearch")) closeSearch();
+  });
 }
 
 export { S };

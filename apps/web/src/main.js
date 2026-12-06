@@ -33,7 +33,7 @@ function setStatus() {
       ? `VoroniX AI does not answer: ${v.error}. Clients get no automatic replies; their chats wait for a person.`
       : v.state === "ok"
         ? t("VoroniX AI, our own model, understands every client message.")
-        : "Set VORONIX_AI_URL on the server to connect VoroniX AI.";
+        : t("Set VORONIX_AI_URL on the server to connect VoroniX AI.");
   const live = meta.aiEngine === "voronix-ai";
   $("#aiState").classList.toggle("link", live);
   if (live) $("#aiState").title += " Click to watch it work live.";
@@ -113,6 +113,7 @@ let dropped = false;
 async function boot() {
   initLanguageControl();
   localize(document.querySelector(".top"));
+  localize(document.querySelector(".side"));
   let me;
   try {
     me = await signedIn();

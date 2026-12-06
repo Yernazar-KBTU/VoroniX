@@ -6,6 +6,7 @@ import { api } from "../api.js";
 import { biz, meta, vals } from "../store.js";
 import { closeModal, modal } from "../ui.js";
 import { $, DOW, esc, money, pill, toast } from "../util.js";
+import { localize, t } from "../i18n.js";
 import { addAiDraft, analyzeTable, analyzeText, emptyDraft, finish, toPayload } from "./analyze.js";
 import { extractFile, extractPasted, merge } from "./extract.js";
 
@@ -64,7 +65,7 @@ async function read() {
   if (!st.files.length && !text) return toast("Add a file or paste something first");
   st.busy = true;
   const out = $("#impOut");
-  out.innerHTML = `<div class="answer">Reading ${st.files.length ? st.files.length + (st.files.length === 1 ? " file" : " files") : "the text"}…</div>`;
+  out.innerHTML = `<div class="answer">${t(`Reading ${st.files.length ? st.files.length + (st.files.length === 1 ? " file" : " files") : "the text"}…`)}</div>`;
   try {
     const ex = merge([...(await Promise.all(st.files.map(extractFile))), ...(text ? [extractPasted(text)] : [])]);
     const d = emptyDraft();
@@ -91,7 +92,7 @@ async function read() {
     for (const [k, v] of Object.entries(d.settings)) if (String(biz()[k] ?? "") === String(v)) delete d.settings[k];
     st.draft = finish(d, vals("services").map((s) => s.name));
     st.pick = Object.fromEntries(SECTIONS.map((k) => [k, new Set(k === "settings" ? Object.keys(d.settings) : d[k].map((x, i) => (x.problem ? -1 : i)).filter((i) => i >= 0))]));
-    $("#impEngine").textContent = `Read by ${engine}`;
+    $("#impEngine").textContent = t(`Read by ${engine}`);
     show();
   } catch (e) {
     out.innerHTML = `<div class="answer bad">Could not read the data: ${esc(e.message || e)}</div>`;
@@ -138,8 +139,9 @@ function show() {
   const n = count();
   $("#impSave").hidden = !found;
   $("#impSave").disabled = !n;
-  $("#impSave").textContent = `Import ${n} ${n === 1 ? "item" : "items"}`;
-  $("#impRead").textContent = "Read again";
+  $("#impSave").textContent = t(`Import ${n} ${n === 1 ? "item" : "items"}`);
+  $("#impRead").textContent = t("Read again");
+  localize($("#impOut"));
 }
 
 const count = () => SECTIONS.reduce((n, k) => n + st.pick[k].size, 0);

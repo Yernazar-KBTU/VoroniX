@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { z } from "zod";
 import { requirePermission } from "../auth/rbac.js";
-import { ownRowsOnly } from "../auth/rbac-policy.js";
+import { can, ownRowsOnly, type Permission } from "../auth/rbac-policy.js";
+import { config } from "../config.js";
 import { pool } from "../db/pool.js";
 import { readIdempotencyKey } from "../lib/idempotency.js";
 import { notFound } from "../lib/errors.js";
@@ -10,6 +11,7 @@ import * as appts from "../repositories/appointments.repo.js";
 import * as clients from "../repositories/clients.repo.js";
 import * as knowledge from "../repositories/knowledge.repo.js";
 import { listPayments } from "../repositories/payments.repo.js";
+import * as search from "../repositories/search.repo.js";
 import * as booking from "../services/booking.service.js";
 import { replyTo } from "../ai/runner.js";
 import { AppointmentBody, ClientBody, KnowledgeBody, SlotsQuery, StatusBody } from "./schemas.js";
@@ -20,6 +22,22 @@ export const crmRouter = Router();
 const RefundBody = z.object({
   amount_kzt: z.number().int().positive().optional(),
   reason: z.string().trim().min(3).max(200).optional(),
+});
+
+/* global search in the top bar: clients, services and visits */
+const SearchQuery = z.object({ q: z.string().trim().min(2).max(60) });
+crmRouter.get("/search", async (req, res) => {
+  const { q } = SearchQuery.parse(req.query);
+  const user = req.user;
+  // Same rules as the lists themselves: without the right to clients, no client hits.
+  const may = (...p: Permission[]) => !config.AUTH_REQUIRED || !user || p.some((x) => can(user.role, x));
+  const onlyMaster = user?.role === "master" ? (user.master_id ?? "") : null;
+  const [clientHits, services, visits] = await Promise.all([
+    may("clients:read") ? search.searchClients(pool, q) : [],
+    search.searchServices(pool, q),
+    may("appointments:read", "appointments:own") ? search.searchVisits(pool, q, onlyMaster) : [],
+  ]);
+  res.json({ q, clients: clientHits, services, visits });
 });
 
 /* clients */
