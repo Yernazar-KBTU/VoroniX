@@ -63,6 +63,9 @@ describe("team and roles", () => {
     const admin = cookieOf(set);
     await request(app).get("/api/clients").set("Cookie", admin).expect(200);
     await request(app).get("/api/integrations").set("Cookie", admin).expect(403);
+    // The administrator keeps the price list and staff up to date, but business setup is the owner's.
+    await request(app).put("/api/services/NC-01").set("Cookie", admin).send({ name: "Fade cut", duration_min: 45, price_kzt: 6000 }).expect(201);
+    await request(app).put("/api/settings").set("Cookie", admin).send({ name: "Taken over" }).expect(403);
     const denied = await request(app).get("/api/team").set("Cookie", admin).expect(403);
     expect(denied.body.error).toBe("forbidden");
     await request(app).post("/api/team").set("Cookie", admin).send({ email: "x@northcut.test", full_name: "X", role: "owner" }).expect(403);
@@ -86,6 +89,12 @@ describe("team and roles", () => {
     const again = cookieOf(await request(app).post("/api/auth/login").send({ email: "alex@northcut.test", password: "alex own pass 1" }).expect(200));
     expect((await request(app).get("/api/auth/me").set("Cookie", again).expect(200)).body.user.role).toBe("accountant");
     await request(app).get("/api/integrations").set("Cookie", again).expect(403);
+    // An accountant cannot change prices or staff, and the search shows no client cards.
+    await request(app).put("/api/services/NC-01").set("Cookie", again).send({ name: "Free cut", duration_min: 45, price_kzt: 1 }).expect(403);
+    await request(app).post("/api/masters").set("Cookie", again).send({ full_name: "Ghost", work_start: "10:00", work_end: "18:00", days: [1] }).expect(403);
+    const found = await request(app).get("/api/search").set("Cookie", again).query({ q: "fade" }).expect(200);
+    expect(found.body.clients).toEqual([]);
+    expect(found.body.services.map((x: { name: string }) => x.name)).toEqual(["Fade cut"]);
     const { rows } = await pool.query(`SELECT action, old_row, new_row FROM ${await schemaOf("North Cut")}.audit_log WHERE table_name = 'users' AND record_id = $1 ORDER BY audit_id`, [adminId]);
     expect(rows.map((x) => x.action)).toEqual(["INSERT", "UPDATE"]);
     expect(rows[1].old_row.role).toBe("admin");

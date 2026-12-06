@@ -14,6 +14,16 @@ describe("roles (RBAC)", () => {
     expect(can("admin", "payments:refund")).toBe(false);
     expect(can("admin", "integrations:manage")).toBe(false);
     expect(can("admin", "sql:console")).toBe(false);
+    expect(can("admin", "catalog:write")).toBe(true);
+    expect(can("admin", "settings:manage")).toBe(false);
+  });
+
+  it("only the owner changes business setup; accountant and master cannot touch services or staff", () => {
+    expect(can("owner", "settings:manage")).toBe(true);
+    for (const role of ["accountant", "master"]) {
+      expect(can(role, "catalog:write")).toBe(false);
+      expect(can(role, "settings:manage")).toBe(false);
+    }
   });
 
   it("the accountant refunds and reads payments, but sees no clients and takes no payments", () => {

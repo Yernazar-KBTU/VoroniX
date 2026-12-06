@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { requirePermission } from "../auth/rbac.js";
 import { pool, tx } from "../db/pool.js";
 import { notFound } from "../lib/errors.js";
 import { bus } from "../realtime/bus.js";
@@ -16,7 +17,7 @@ catalogRouter.get("/settings", async (_req, res) => {
   res.json(await getSettings(pool));
 });
 
-catalogRouter.put("/settings", async (req, res) => {
+catalogRouter.put("/settings", requirePermission("settings:manage"), async (req, res) => {
   const body = SettingsBody.parse(req.body);
   if (body.ai_engine === "claude" && !claudeAvailable())
     return void res.status(400).json({ error: "claude_key_missing", message: "Connect Claude with an Anthropic key on the Integrations page first." });
@@ -35,7 +36,7 @@ catalogRouter.get("/services", async (_req, res) => {
 });
 
 /** Create or update a service by its code. */
-catalogRouter.put("/services/:code", async (req, res) => {
+catalogRouter.put("/services/:code", requirePermission("catalog:write"), async (req, res) => {
   const code = ServiceCode.parse(req.params.code);
   const body = ServiceBody.parse(req.body);
   const existed = await catalog.getService(pool, code);
@@ -52,7 +53,7 @@ catalogRouter.get("/master-services", async (_req, res) => {
   res.json(await catalog.listMasterServices(pool));
 });
 
-catalogRouter.post("/masters", async (req, res) => {
+catalogRouter.post("/masters", requirePermission("catalog:write"), async (req, res) => {
   const { service_codes, ...m } = MasterBody.parse(req.body);
   const saved = await tx(async (c) => {
     const row = await catalog.saveMaster(c, m);
@@ -63,7 +64,7 @@ catalogRouter.post("/masters", async (req, res) => {
   res.status(201).json(saved);
 });
 
-catalogRouter.put("/masters/:id", async (req, res) => {
+catalogRouter.put("/masters/:id", requirePermission("catalog:write"), async (req, res) => {
   const { service_codes, ...m } = MasterBody.parse(req.body);
   const saved = await tx(async (c) => {
     if (!(await catalog.getMaster(c, req.params.id))) throw notFound("Master");

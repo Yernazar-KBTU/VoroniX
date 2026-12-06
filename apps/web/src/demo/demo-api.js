@@ -301,6 +301,29 @@
     return copy(data[s.kind].noShows[offset] || []);
   }
 
+  // Same answer shape as GET /api/search on the server: clients, services, visits.
+  function searchDemo(b, q) {
+    q = String(q || "").trim();
+    if (q.length < 2) return { q: q, clients: [], services: [], visits: [] };
+    var low = q.toLowerCase();
+    var digits = q.replace(/\D/g, "");
+    if (digits.length >= 4 && digits.charAt(0) === "8") digits = digits.slice(1);
+    var has = function (v) { return String(v || "").toLowerCase().indexOf(low) >= 0; };
+    var byId = function (list) { var m = {}; (list || []).forEach(function (x) { m[x.id] = x; }); return m; };
+    var C = byId(b.clients), Sv = byId(b.services), M = byId(b.masters);
+    var clients = (b.clients || []).filter(function (c) {
+      return has(c.display_name) || has(c.id) || (digits.length >= 3 && String(c.phone || "").replace(/\D/g, "").indexOf(digits) >= 0);
+    }).slice(0, 6).map(function (c) { return { id: c.id, display_name: c.display_name, phone: c.phone || "" }; });
+    var services = (b.services || []).filter(function (x) { return has(x.name) || has(x.id) || has(x.category); }).slice(0, 6)
+      .map(function (x) { return { id: x.id, name: x.name, category: x.category, price_kzt: x.price_kzt, duration_min: x.duration_min }; });
+    var visits = (b.appointments || []).filter(function (a) {
+      return has(a.id) || has((C[a.client_id] || {}).display_name) || has((Sv[a.service_code] || {}).name) || has((M[a.master_id] || {}).full_name);
+    }).sort(function (x, y) { return x.start_datetime < y.start_datetime ? 1 : -1; }).slice(0, 6).map(function (a) {
+      return { id: a.id, start_datetime: a.start_datetime, status: a.status, master_id: a.master_id, client: (C[a.client_id] || {}).display_name || a.client_id, service: (Sv[a.service_code] || {}).name || a.service_code, master: (M[a.master_id] || {}).full_name || a.master_id };
+    });
+    return { q: q, clients: clients, services: services, visits: visits };
+  }
+
   var NOT_SAVED = "This is a demo, so changes are not saved. The full version runs on a server.";
 
   function route(data, method, path, query, body) {
@@ -344,6 +367,7 @@
       if (path === "/integrations") return reply(200, copy(data[s.kind].integrations));
       if (path === "/analytics/ai") return reply(200, copy(data[s.kind].ai));
       if (path === "/analytics/no-shows") return reply(200, noShows(data, s, query.get("month")));
+      if (path === "/search") return reply(200, searchDemo(bootstrapFor(data, s), query.get("q")));
       if (COLLECTION[path]) return reply(200, bootstrapFor(data, s)[COLLECTION[path]]);
       return reply(404, { error: "not_found", message: "Not available in the demo." });
     }

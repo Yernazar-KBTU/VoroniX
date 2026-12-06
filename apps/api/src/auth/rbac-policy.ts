@@ -15,6 +15,8 @@ const ALL_PERMISSIONS = [
   "knowledge:write",
   "reports:read",
   "import:manage",
+  "catalog:write", // services, staff and their working hours
+  "settings:manage", // business setup: name, hours, AI engine, prepayment rule
   "integrations:manage",
   "sql:console",
   "users:manage",
@@ -33,6 +35,7 @@ const FRONT_DESK: readonly Permission[] = [
   "knowledge:write",
   "reports:read",
   "import:manage",
+  "catalog:write",
 ];
 
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
