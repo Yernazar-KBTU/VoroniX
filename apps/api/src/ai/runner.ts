@@ -12,6 +12,7 @@ import { OfflineAgent } from "./offline-agent.js";
 import { VoronixBrainAgent } from "./voronix-brain-agent.js";
 import { VoronixDown } from "./voronix-ai.js";
 import { VoronixAiAgent, VoronixAiDown } from "./voronixai-agent.js";
+import { hasNewInput } from "./queue.js";
 
 const voronixAi = new VoronixAiAgent();
 
@@ -170,7 +171,7 @@ export async function replyTo(convId: string): Promise<void> {
     if (again.has(key)) {
       const c = await getOrThrow(convId).catch(() => null);
       again.delete(key); // only now, so idle() keeps waiting until the queued run has started
-      if (c?.ai_enabled) void replyTo(convId);
+      if (c?.ai_enabled && hasNewInput(c.messages)) void replyTo(convId);
     }
   }
 }
