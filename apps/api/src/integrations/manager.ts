@@ -67,17 +67,34 @@ export const deps = {
   startTelegram,
 };
 
-/** Running Telegram bots, one per business that connected one. */
-const telegrams = new Map<string, { stop: () => Promise<void> }>();
+/** Running Telegram bots, one per business that connected one, with the token each one reads. */
+const telegrams = new Map<string, { token: string; stop: () => Promise<void> }>();
 /** Sender of WhatsApp replies, started once for the whole server when the Meta variables are set. */
 let whatsapp: { stop: () => Promise<void> } | null = null;
 
-/** Starts, replaces or stops the bot of the current business. */
-async function setTelegram(token: string | null) {
+/**
+ * The other business whose bot already reads this token. Telegram allows one
+ * reader per token: a second getUpdates loop gets 409 Conflict.
+ */
+function telegramTakenBy(token: string, tenantId: string): string | null {
+  for (const [id, bot] of telegrams) if (bot.token === token && id !== tenantId) return id;
+  return null;
+}
+
+const TELEGRAM_TAKEN = "This bot is already connected to another business. Disconnect it there first.";
+
+/** Starts, replaces or stops the bot of the current business. A token another business already runs is not started twice. */
+async function setTelegram(token: string | null): Promise<boolean> {
   const t = requireTenant();
+  const takenBy = token ? telegramTakenBy(token, t.id) : null;
   await telegrams.get(t.id)?.stop().catch(() => {});
   telegrams.delete(t.id);
-  if (token) telegrams.set(t.id, deps.startTelegram(token, t));
+  if (takenBy) {
+    logger.warn({ business: t.id, running_for: takenBy }, "telegram token already in use by another business, not started");
+    return false;
+  }
+  if (token) telegrams.set(t.id, { token, ...deps.startTelegram(token, t) });
+  return true;
 }
 
 function setClaudeKey(key: string | null) {
@@ -145,7 +162,8 @@ export async function connect(id: string, input: { secret?: string; settings?: R
   const secret = input.secret?.trim() || old?.secret || (secretField ? null : newSecret());
   if (secretField?.required && !secret) throw badRequest(`${secretField.label} is required`);
 
-  const check = await run(p, settings, secret);
+  let check = await run(p, settings, secret);
+  if (id === "telegram" && check.ok && telegramTakenBy(secret!, requireTenant().id)) check = { ok: false, detail: TELEGRAM_TAKEN };
   await saveIntegration(pool, { provider: id, enabled: check.ok, settings, secret, status: check.ok ? "connected" : "error", status_detail: check.detail });
   if (id === "telegram") await setTelegram(check.ok ? secret : null);
   if (id === "claude") setClaudeKey(check.ok ? secret : null);
@@ -230,7 +248,7 @@ export async function bootIntegrations(): Promise<void> {
     async (t) => {
       const rows = await listIntegrations(pool).catch(() => [] as IntegrationRow[]);
       const tg = rows.find((r) => r.provider === "telegram" && r.enabled);
-      if (tg?.secret) await setTelegram(tg.secret);
+      if (tg?.secret && !(await setTelegram(tg.secret))) await saveIntegration(pool, { ...tg, enabled: false, status: "error", status_detail: TELEGRAM_TAKEN });
       const cl = rows.find((r) => r.provider === "claude" && r.enabled);
       if (cl?.secret) setClaudeKey(cl.secret);
       const gem = rows.find((r) => r.provider === "gemini" && r.enabled);

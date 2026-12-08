@@ -8,10 +8,12 @@ import { config } from "../../src/config.js";
 import { getEngine, idle, setEngine } from "../../src/ai/runner.js";
 import { OfflineAgent } from "../../src/ai/offline-agent.js";
 import { pool } from "../../src/db/pool.js";
-import { bootIntegrations, deps, stopIntegrations } from "../../src/integrations/manager.js";
+import { bootIntegrations, connect, deps, stopIntegrations } from "../../src/integrations/manager.js";
 import { decryptIntegrationSecret, isEncryptedIntegrationSecret } from "../../src/integrations/encryption.js";
 import { getIntegration, rotateIntegrationSecrets, saveIntegration } from "../../src/repositories/integrations.repo.js";
-import { freshDb, quietWednesday, until } from "./helpers.js";
+import { freshDb, quietWednesday, signUp, until } from "./helpers.js";
+import { withTenant } from "../../src/tenancy/context.js";
+import { findTenant } from "../../src/tenancy/tenants.js";
 
 const api = request(createApp());
 const started: string[] = [];
@@ -111,6 +113,14 @@ describe("Telegram", () => {
     expect(isEncryptedIntegrationSecret(rows[0].secret)).toBe(true);
     expect(decryptIntegrationSecret(rows[0].secret)).toBe("123:secret-token-abcd");
     expect(JSON.stringify((await api.get("/api/integrations")).body)).not.toContain("secret-token");
+    expect(started).toEqual(["123:secret-token-abcd"]);
+  });
+
+  it("does not start a second reader of a token another business already runs", async () => {
+    const r = await signUp(createApp(), { business_name: "Second Desk", business_type: "Small business", full_name: "Sam Lee", email: "sam@second.example", password: "second desk 12", timezone: "Asia/Almaty", currency: "KZT" });
+    const other = (await findTenant(r.body.business.id))!;
+    const v = await withTenant(other, () => connect("telegram", { secret: "123:secret-token-abcd" }));
+    expect(v).toMatchObject({ status: "error", status_detail: expect.stringMatching(/another business/) });
     expect(started).toEqual(["123:secret-token-abcd"]);
   });
 

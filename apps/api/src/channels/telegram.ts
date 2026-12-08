@@ -35,7 +35,11 @@ export function startTelegram(token: string, tenant: Tenant): { stop: () => Prom
   };
   bus.on("event", forward);
 
-  void bot.start({ drop_pending_updates: false, onStart: (me) => logger.info({ business: tenant.id }, `Telegram bot @${me.username} is listening`) });
+  // A failed start or a broken polling loop (bad token, 409 Conflict) stops
+  // this bot only; it must never become an unhandled rejection that ends the server.
+  bot
+    .start({ drop_pending_updates: false, onStart: (me) => logger.info({ business: tenant.id }, `Telegram bot @${me.username} is listening`) })
+    .catch((err) => logger.error({ err, business: tenant.id }, "telegram bot stopped"));
   return {
     stop: async () => {
       bus.off("event", forward);
