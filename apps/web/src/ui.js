@@ -44,9 +44,28 @@ const LABEL = Object.fromEntries(NAV.flatMap(([, items]) => items));
 /** Shorter names for the top-bar tabs, where space is tight. */
 const TAB = { business: "Setup", knowledge: "Knowledge base", team: "Team" };
 
-/** The database page exists only where the server allows the SQL console (teaching setups); the team page is for owners. */
-export const canSee = (route) =>
-  Boolean(PAGES[route]) && (route !== "database" || Boolean(meta.features?.sql_console)) && (route !== "team" || meta.user?.role === "owner") && (route !== "business" || !meta.user || meta.user.role === "owner");
+/**
+ * Pages each role may open; owners (and sign-in-free setups) see all. The
+ * server checks the same rules (apps/api/src/auth/rbac-policy.ts): this only
+ * keeps the menu honest.
+ */
+const OWNER_ONLY = ["integrations", "team", "business", "database"];
+const ROLE_PAGES = {
+  master: ["calendar"],
+  accountant: ["payments", "analytics"],
+};
+const roleAllows = (route) => {
+  const role = meta.user?.role;
+  if (!role || role === "owner") return true;
+  if (ROLE_PAGES[role]) return ROLE_PAGES[role].includes(route);
+  return !OWNER_ONLY.includes(route); // admin and the old staff role: the front desk
+};
+
+/** The database page exists only where the server allows the SQL console (teaching setups). */
+export const canSee = (route) => Boolean(PAGES[route]) && (route !== "database" || Boolean(meta.features?.sql_console)) && roleAllows(route);
+
+/** Where to land when the asked page is not for this role. */
+const firstPage = () => NAV.flatMap(([, items]) => items.map(([k]) => k)).find(canSee) || "dashboard";
 
 export function go(r) {
   if (location.hash !== "#" + r) location.hash = r;
@@ -58,7 +77,7 @@ export function go(r) {
 
 function renderRail() {
   const needs = vals("conversations").filter((c) => c.needs_human || (c.messages || []).slice(-1)[0]?.from === "client").length;
-  $("#rail").innerHTML = NAV.map(
+  $("#rail").innerHTML = NAV.filter(([, items]) => items.some(([k]) => canSee(k))).map(
     ([group, items]) =>
       `<div class="grp">${t(group)}</div>` +
       items
@@ -79,6 +98,7 @@ function renderRail() {
   // Quick access on the right: the places an owner jumps to all day.
   const quick = [["inbox", "Chats"], ["calendar", "Calendar"], ["clients", "Clients"], null, ["knowledge", "AI knowledge base"], ["business", "Business setup"]];
   $("#qrail").innerHTML = quick
+    .filter((q) => !q || canSee(q[0]))
     .map((q) => (q ? `<button type="button" data-go="${q[0]}" class="${ui.route === q[0] ? "on" : ""}" title="${q[1]}" aria-label="${q[1]}">${icon(q[0])}${q[0] === "inbox" && needs ? `<span class="badge">${needs}</span>` : ""}</button>` : "<hr>"))
     .join("");
   localize($("#qrail"));
@@ -95,7 +115,7 @@ export function scheduleRender() {
 }
 
 export function render() {
-  if (!canSee(ui.route)) ui.route = "dashboard";
+  if (!canSee(ui.route)) ui.route = firstPage();
   const b = biz();
   $("#bizName").textContent = b.name || meta.business?.name || "VoroniX";
   $("#bizMeta").textContent = [b.type, b.city].filter(Boolean).join(" · ") || t("Workspace");

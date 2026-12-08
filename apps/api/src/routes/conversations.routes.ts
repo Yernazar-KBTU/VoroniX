@@ -13,21 +13,22 @@ import { getOrThrow, pushMessage, receiveInbound } from "../services/conversatio
 import { ConversationCreate, ConversationPatchBody, InboundBody, MessageBody } from "./schemas.js";
 import { currentTenant, withTenant } from "../tenancy/context.js";
 import { findTenant } from "../tenancy/tenants.js";
+import { requirePermission } from "../auth/rbac.js";
 import { safeEqual } from "../lib/safe-equal.js";
 
 export const conversationsRouter = Router();
 
-conversationsRouter.get("/conversations", async (_req, res) => {
+conversationsRouter.get("/conversations", requirePermission("clients:read"), async (_req, res) => {
   res.json(await convs.listConversations(pool));
 });
 
-conversationsRouter.get("/conversations/:id", async (req, res) => {
+conversationsRouter.get("/conversations/:id", requirePermission("clients:read"), async (req, res) => {
   const c = await getOrThrow(req.params.id);
   res.json({ ...c, ai_status: aiStatus(c.id) });
 });
 
 /** Starts a simulated chat from the admin UI (the real ones come from /channels/*). */
-conversationsRouter.post("/conversations", async (req, res) => {
+conversationsRouter.post("/conversations", requirePermission("clients:write"), async (req, res) => {
   const body = ConversationCreate.parse(req.body);
   const ext = `${body.messenger.slice(0, 2).toLowerCase()}_${randomInt(10_000, 99_999)}`;
   const name = body.contact || `guest_${randomInt(1000, 9999)}`;
@@ -43,7 +44,7 @@ conversationsRouter.post("/conversations", async (req, res) => {
   if (conversation.ai_enabled) void replyTo(conversation.id);
 });
 
-conversationsRouter.patch("/conversations/:id", async (req, res) => {
+conversationsRouter.patch("/conversations/:id", requirePermission("clients:write"), async (req, res) => {
   const body = ConversationPatchBody.parse(req.body);
   const patch = { ...body, ...(body.ai_enabled ? { needs_human: false } : {}) };
   if (!(await convs.patchConversation(pool, req.params.id, patch))) throw notFound("Conversation");
@@ -51,7 +52,7 @@ conversationsRouter.patch("/conversations/:id", async (req, res) => {
   res.json(await getOrThrow(req.params.id));
 });
 
-conversationsRouter.delete("/conversations/:id", async (req, res) => {
+conversationsRouter.delete("/conversations/:id", requirePermission("clients:write"), async (req, res) => {
   stop(req.params.id);
   if (!(await convs.deleteConversation(pool, req.params.id))) throw notFound("Conversation");
   bus.changed("conversations");
@@ -59,7 +60,7 @@ conversationsRouter.delete("/conversations/:id", async (req, res) => {
 });
 
 /** A message typed in the admin UI, either as the administrator or simulating the client. */
-conversationsRouter.post("/conversations/:id/messages", async (req, res) => {
+conversationsRouter.post("/conversations/:id/messages", requirePermission("clients:write"), async (req, res) => {
   const body = MessageBody.parse(req.body);
   const conv = await getOrThrow(req.params.id);
   const msg = await pushMessage(conv.id, { from: body.from, text: body.text });
@@ -68,17 +69,17 @@ conversationsRouter.post("/conversations/:id/messages", async (req, res) => {
   if (body.from === "client" && conv.ai_enabled) void replyTo(conv.id);
 });
 
-conversationsRouter.post("/conversations/:id/ai-reply", async (req, res) => {
+conversationsRouter.post("/conversations/:id/ai-reply", requirePermission("clients:write"), async (req, res) => {
   await getOrThrow(req.params.id);
   void replyTo(req.params.id);
   res.status(202).json({ queued: true });
 });
 
-conversationsRouter.post("/conversations/:id/ai-stop", async (req, res) => {
+conversationsRouter.post("/conversations/:id/ai-stop", requirePermission("clients:write"), async (req, res) => {
   res.json({ stopped: stop(req.params.id) });
 });
 
-conversationsRouter.post("/conversations/:id/resolve", async (req, res) => {
+conversationsRouter.post("/conversations/:id/resolve", requirePermission("clients:write"), async (req, res) => {
   await convs.patchConversation(pool, req.params.id, { needs_human: false, ai_enabled: true });
   await pushMessage(req.params.id, { from: "system", text: "Administrator handled the issue. AI autopilot is back on." });
   res.json(await getOrThrow(req.params.id));

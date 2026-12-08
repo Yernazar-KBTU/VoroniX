@@ -21,23 +21,33 @@ import { askKnowledge } from "../ai/ask.js";
 import { organiseNotes } from "../ai/teach.js";
 import { checkVoronix } from "../ai/voronix-ai.js";
 import { dataKey } from "../ai/data-keys.js";
+import { requirePermission } from "../auth/rbac.js";
+import { can, ownRowsOnly, type Permission } from "../auth/rbac-policy.js";
 
 export const insightsRouter = Router();
 
-/** Everything the web client needs on first load, in one round trip. */
-insightsRouter.get("/bootstrap", async (_req, res) => {
-  const [settings, services, masters, master_services, clients, client_channels, appointments, payments, conversations, knowledge] = await Promise.all([
+/**
+ * Everything the web client needs on first load, in one round trip, cut to
+ * the role: the same rules as the separate list routes, so a master gets only
+ * the visits of his own card and no clients, chats or payments.
+ */
+insightsRouter.get("/bootstrap", async (req, res) => {
+  const user = req.user;
+  const may = (...p: Permission[]) => !config.AUTH_REQUIRED || !user || p.some((x) => can(user.role, x));
+  const none = async () => [];
+  const [settings, services, masters, master_services, clients, client_channels, allVisits, payments, conversations, knowledge] = await Promise.all([
     getSettings(pool),
     listServices(pool),
     listMasters(pool),
     listMasterServices(pool),
-    listClients(pool),
-    listChannels(pool),
-    listAppointments(pool),
-    listPayments(pool),
-    listConversations(pool),
-    listKnowledge(pool),
+    may("clients:read") ? listClients(pool) : none(),
+    may("clients:read") ? listChannels(pool) : none(),
+    may("appointments:read", "appointments:own") ? listAppointments(pool) : none(),
+    may("payments:read") ? listPayments(pool) : none(),
+    may("clients:read") ? listConversations(pool) : none(),
+    may("knowledge:read") ? listKnowledge(pool) : none(),
   ]);
+  const appointments = may("appointments:read") ? allVisits : ownRowsOnly(user, allVisits);
   const t = requireTenant();
   res.json({
     settings, services, masters, master_services, clients, client_channels, appointments, payments, conversations, knowledge,
@@ -52,7 +62,7 @@ insightsRouter.get("/bootstrap", async (_req, res) => {
 });
 
 /** Task 9 query: no-show rate by service for a month. */
-insightsRouter.get("/analytics/no-shows", async (req, res) => {
+insightsRouter.get("/analytics/no-shows", requirePermission("reports:read"), async (req, res) => {
   const month = typeof req.query.month === "string" && /^\d{4}-\d\d$/.test(req.query.month) ? req.query.month : null;
   const { rows } = await pool.query(
     `SELECT service_code, service, finished_visits, no_shows, no_show_pct, lost_revenue_kzt
@@ -65,7 +75,7 @@ insightsRouter.get("/analytics/no-shows", async (req, res) => {
 });
 
 /** NFR-01: how fast the AI answered, from the ai_runs log. */
-insightsRouter.get("/analytics/ai", async (_req, res) => {
+insightsRouter.get("/analytics/ai", requirePermission("reports:read"), async (_req, res) => {
   const { rows } = await pool.query(
     `SELECT engine, COUNT(*) AS runs,
             ROUND(AVG(latency_ms)) AS avg_ms,
@@ -114,26 +124,26 @@ insightsRouter.post("/sql", async (req, res) => {
 
 /** "Teach the AI": free-form notes in, a draft of knowledge entries and settings out. */
 /** A link to the VoroniX AI site that shows this business's AI live (its own key, replaced each time). */
-insightsRouter.get("/ai/live-link", async (_req, res) => {
+insightsRouter.get("/ai/live-link", requirePermission("integrations:manage"), async (_req, res) => {
   if (!config.VORONIX_AI_PUBLIC_URL || !config.VORONIX_DATA_PUBLIC_URL) throw new HttpError(404, "VoroniX AI is not running next to this CRM", "not_found");
   const key = await dataKey(requireTenant(), "VoroniX AI site", true);
   res.json({ url: `${config.VORONIX_AI_PUBLIC_URL.replace(/\/+$/, "")}/live#data=${encodeURIComponent(config.VORONIX_DATA_PUBLIC_URL)}&key=${encodeURIComponent(key)}` });
 });
 
-insightsRouter.post("/ai/teach", async (req, res) => {
+insightsRouter.post("/ai/teach", requirePermission("knowledge:write"), async (req, res) => {
   const text = typeof req.body?.text === "string" ? req.body.text.trim().slice(0, 20000) : "";
   if (!text) throw new HttpError(400, "text is required", "bad_request");
   res.json(await organiseNotes(text));
 });
 
-insightsRouter.post("/ai/ask", async (req, res) => {
+insightsRouter.post("/ai/ask", requirePermission("knowledge:read"), async (req, res) => {
   const question = typeof req.body?.question === "string" ? req.body.question.trim().slice(0, 2000) : "";
   if (!question) throw new HttpError(400, "question is required", "bad_request");
   res.json(await askKnowledge(question));
 });
 
 /** Replaces all data of the signed-in business with the demo barbershop. Disabled in production. */
-insightsRouter.post("/admin/reset-demo", async (_req, res) => {
+insightsRouter.post("/admin/reset-demo", requirePermission("users:manage"), async (_req, res) => {
   if (!config.ALLOW_DEMO_RESET) throw new HttpError(403, "Demo reset is disabled", "forbidden");
   await idle();
   const counts = await seedDemo(pool);

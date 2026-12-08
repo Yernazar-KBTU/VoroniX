@@ -94,6 +94,11 @@ describe("team and roles", () => {
     await request(app).post("/api/masters").set("Cookie", again).send({ full_name: "Ghost", work_start: "10:00", work_end: "18:00", days: [1] }).expect(403);
     const found = await request(app).get("/api/search").set("Cookie", again).query({ q: "fade" }).expect(200);
     expect(found.body.clients).toEqual([]);
+    // The first-load bundle follows the same rules: no client cards, chats or visits for an accountant.
+    const boot = await request(app).get("/api/bootstrap").set("Cookie", again).expect(200);
+    expect(boot.body).toMatchObject({ clients: [], client_channels: [], conversations: [], appointments: [], knowledge: [] });
+    await request(app).get("/api/conversations").set("Cookie", again).expect(403);
+    await request(app).post("/api/ai/ask").set("Cookie", again).send({ question: "prices?" }).expect(403);
     expect(found.body.services.map((x: { name: string }) => x.name)).toEqual(["Fade cut"]);
     const { rows } = await pool.query(`SELECT action, old_row, new_row FROM ${await schemaOf("North Cut")}.audit_log WHERE table_name = 'users' AND record_id = $1 ORDER BY audit_id`, [adminId]);
     expect(rows.map((x) => x.action)).toEqual(["INSERT", "UPDATE"]);

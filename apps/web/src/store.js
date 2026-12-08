@@ -43,8 +43,10 @@ export async function loadAll() {
   meta.loaded = true;
 }
 
+/** Fetches the lists that changed. A list this role may not read stays empty, as in /bootstrap. */
 export async function reload(cols) {
-  await Promise.all(cols.filter((c) => ENDPOINT[c]).map(async (c) => put(c, await api.get(ENDPOINT[c]))));
+  const read = (path) => api.get(path).catch((e) => (e.status === 403 ? [] : Promise.reject(e)));
+  await Promise.all(cols.filter((c) => ENDPOINT[c]).map(async (c) => put(c, await read(ENDPOINT[c]))));
 }
 
 /** Runs an API call, shows a toast on success or with the server's reason on failure. */
