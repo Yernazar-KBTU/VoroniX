@@ -19,6 +19,7 @@ import { importRouter } from "./routes/import.routes.js";
 import { integrationsRouter } from "./routes/integrations.routes.js";
 import { authRouter } from "./routes/auth.routes.js";
 import { teamRouter } from "./routes/team.routes.js";
+import { simulationRouter } from "./routes/simulation.routes.js";
 import { dashboardRouter } from "./routes/dashboard.routes.js";
 import { requireAuth } from "./auth/auth.service.js";
 import { requirePermission } from "./auth/rbac.js";
@@ -101,6 +102,7 @@ export function createApp() {
   app.use("/api/sql", requirePermission("sql:console"));
   app.use("/api/import", requirePermission("import:manage"));
   app.use("/api/team", requirePermission("users:manage"));
+  app.use("/api/demo", requirePermission("users:manage"));
 
   app.get("/api/health", async (_req, res) => {
     const started = performance.now();
@@ -109,7 +111,7 @@ export function createApp() {
     res.json({ status: voronix.state === "down" ? "degraded" : "ok", db_ms: Math.round(performance.now() - started), ai_engine: getEngine().name, voronix_ai: voronix, time: new Date().toISOString() });
   });
   app.get("/api/events", sseHandler);
-  app.use("/api", authRouter, catalogRouter, crmRouter, paymentWebhookRouter, conversationsRouter, metaRouter, insightsRouter, integrationsRouter, importRouter, teamRouter, dashboardRouter);
+  app.use("/api", authRouter, catalogRouter, crmRouter, paymentWebhookRouter, conversationsRouter, metaRouter, insightsRouter, integrationsRouter, importRouter, teamRouter, dashboardRouter, simulationRouter);
   app.use("/api", (_req, res) => {
     res.status(404).json({ error: "not_found", message: "No such API route" });
   });

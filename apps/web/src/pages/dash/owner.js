@@ -3,6 +3,7 @@
 // works today and the audit log. All figures come from /api/dashboard/owner.
 
 import { t } from "../../i18n.js";
+import { simulationCard } from "./simulation.js";
 import { action, day, dayLabel, delta, deltaPoints, empty, esc, initials, money, pct, plural, section, svg } from "./common.js";
 
 const ui = { period: "today" };
@@ -150,6 +151,7 @@ export function ownerPanel(d, gettingStarted) {
     ${action("settings", "Business setup", 'data-go="business"')}
     ${action("download", "Export report", 'data-dashexport="1"')}
   </div>
+  ${simulationCard()}
   <div class="dhead"><h2>${t("Key figures")}</h2><div class="tabs seg" role="tablist" aria-label="${t("Period")}">${tabs}</div></div>
   <div class="dgrid k5" id="ownerKpis">${kpiCards(d)}</div>
   <div class="dgrid d2">

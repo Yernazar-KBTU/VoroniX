@@ -75,7 +75,7 @@ export async function addMember(
   actor: { id: string; full_name: string },
   businessName: string,
   input: { email: string; full_name: string; role: AssignableRole; master_id?: string | null },
-): Promise<Member> {
+): Promise<Member & { invite: { emailed: boolean; link: string; error: string | null } }> {
   const email = input.email.trim().toLowerCase();
   const masterId = await checkMasterLink(input.role, input.master_id);
   const taken = await pool.query(`SELECT 1 FROM public.users WHERE email = $1`, [email]);
@@ -99,6 +99,10 @@ export async function addMember(
 
   const member = await memberOf(businessId, id);
   await audit("INSERT", id, null, { email: member.email, full_name: member.full_name, role: member.role, master_id: member.master_id }, actor.id);
+  // The owner gets the link too: if the email is late, lands in spam or the mail
+  // provider refuses it, they can send it themselves (a messenger is fine).
+  const link = `${config.APP_URL}/app#reset=${token}`;
+  let error: string | null = null;
   await mailer
     .send(
       buttonMail({
@@ -107,12 +111,17 @@ export async function addMember(
         greeting: `Hi ${member.full_name.split(" ")[0]},`,
         lines: [`${actor.full_name} added you to ${businessName} on VoroniX as ${member.role}. Set your password with the button below to sign in. The link works once, for three days.`],
         button: "Set my password",
-        url: `${config.APP_URL}/app#reset=${token}`,
+        url: link,
         footer: "If you did not expect this email, ignore it.",
       }),
     )
-    .catch((err) => logger.error({ err }, "team invite email failed"));
-  return member;
+    .catch((err) => {
+      error = (err as Error).message;
+      logger.error({ err }, "team invite email failed");
+    });
+  // Without SMTP or Resend the mailer only keeps the letter in the dev outbox.
+  const emailed = !error && (config.SMTP_ENABLED || Boolean(config.RESEND_API_KEY));
+  return { ...member, invite: { emailed, link, error } };
 }
 
 export async function changeRole(businessId: string, actorId: string, id: string, input: { role: AssignableRole; master_id?: string | null }): Promise<Member> {

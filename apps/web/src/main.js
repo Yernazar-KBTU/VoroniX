@@ -77,6 +77,7 @@ async function signedIn() {
   if (location.hash.startsWith("#reset=") || location.hash.startsWith("#verify=")) return showAuth();
   // A browser that was not signed in last time gets the sign-in form at once,
   // while the server is still asked (a sleeping server can take a while).
+  const wantsSignIn = location.hash === "#signin";
   let signedBefore = false;
   try { signedBefore = localStorage.getItem("vx-signed-in") === "1"; } catch { /* storage can be off */ }
   const form = signedBefore ? null : showAuth();
@@ -87,6 +88,8 @@ async function signedIn() {
       document.querySelector(".auth")?.remove();
       document.title = "VoroniX";
     }
+    // Came through "Sign in" (/app#signin) with a saved session: show it and let the person choose.
+    if (wantsSignIn && me?.user) return showAuth(me);
     return me;
   } catch (e) {
     if (e.status === 401) {

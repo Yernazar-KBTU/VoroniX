@@ -139,3 +139,12 @@
 @keyframes vx-fade{from{opacity:0}to{opacity:1}}
 .app:not([hidden]){animation:vx-fade .35s ease both}
 @media (prefers-reduced-motion:reduce){.auth.auth-enter *,.auth.auth-enter .auth-card::before,.app:not([hidden]){animation:none!important}}
+
+/* Saved session: who is signed in on this device */
+.auth-acct{display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;margin:0 0 14px;border:1px solid rgba(255,255,255,.28);border-radius:12px;background:rgba(255,255,255,.1);color:#fff;text-align:left;cursor:pointer;font:inherit}
+.auth-acct:hover{background:rgba(255,255,255,.16)}
+.auth-acct:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.auth-ava{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#07223d;font-weight:700;font-size:18px}
+.auth-who{display:flex;flex-direction:column;min-width:0;font-size:14px;line-height:1.4;color:rgba(255,255,255,.78)}
+.auth-who b{color:#fff;font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.auth-who>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

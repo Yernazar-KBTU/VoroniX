@@ -231,3 +231,26 @@
   .noacc{margin-top:2vh;padding:26px 18px}
 }
 @media (prefers-reduced-motion:reduce){.skl{animation:none}}
+
+/* Live demo: virtual clients */
+.dsec.sim .pad{display:flex;flex-direction:column;gap:12px}
+.sim-ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.sim-n{display:flex;align-items:center;gap:8px;font-size:14px}
+.sim-n select{height:36px;padding:0 8px;border-radius:8px;border:1px solid var(--line, #d0d7de);background:transparent;color:inherit;font:inherit}
+.sim-live{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:#0a7a3e}
+.sim-live::before{content:"";width:8px;height:8px;border-radius:50%;background:#16a34a;animation:simPulse 1.2s ease-in-out infinite}
+@keyframes simPulse{50%{opacity:.3}}
+.sim-bar{display:flex;height:10px;border-radius:999px;overflow:hidden;background:color-mix(in srgb,currentColor 10%,transparent)}
+.sim-bar i{display:block;height:100%;transition:width .4s ease}
+.sim-bar .ok{background:#16a34a}.sim-bar .hand{background:#d97706}.sim-bar .bad{background:#dc2626}.sim-bar .live{background:#3b82f6;opacity:.55}
+.sim-nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:10px}
+.sim-nums div{display:flex;flex-direction:column;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,currentColor 5%,transparent)}
+.sim-nums b{font-size:22px;line-height:1.2;white-space:nowrap}
+.sim-nums span{font-size:13px;opacity:.75}
+.sim-nums .ok b{color:#16a34a}
+.sim-log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:14px}
+.sim-log li{display:flex;gap:8px;align-items:baseline;min-width:0}
+.sim-log .i{width:1.2em;text-align:center;font-weight:700}
+.sim-log .booked .i{color:#16a34a}.sim-log .handoff .i{color:#d97706}.sim-log .fail .i{color:#dc2626}.sim-log .retry .i{color:#3b82f6}
+.sim-log .ell{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+@media (prefers-reduced-motion:reduce){.sim-live::before{animation:none}.sim-bar i{transition:none}}

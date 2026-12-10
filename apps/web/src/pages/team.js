@@ -65,6 +65,18 @@ export const team = {
   },
 };
 
+/** After an invite: the email status and the link itself, to send by hand if the email does not arrive. */
+function inviteLinkModal(out, email) {
+  const ok = out.invite.emailed;
+  modal(
+    ok ? t("Invite sent") : t("The email was not sent"),
+    `<p style="margin:0 0 10px">${ok ? `${t("We emailed the invite to")} <b>${esc(email)}</b>. ${t("If it does not arrive in a few minutes, check the Spam folder or send this link yourself:")}` : `${t("The mail server did not accept the invite for")} <b>${esc(email)}</b>. ${t("Send this link yourself, for example in a messenger:")}`}</p>
+     <div class="frow"><input id="tm_link" readonly value="${esc(out.invite.link)}" style="flex:1;min-width:0"><button class="btn" type="button" data-act="teamCopyLink">${t("Copy")}</button></div>
+     <p class="small muted" style="margin:10px 0 0">${t("The link works once, for three days. The person sets their own password with it.")}</p>${!ok && out.invite.error ? `<p class="small muted" style="margin:6px 0 0">${esc(out.invite.error)}</p>` : ""}`,
+    `<span style="flex:1"></span><button class="btn create" data-close>${t("Done")}</button>`,
+  );
+}
+
 /** "Invite staff" from the owner's panel: the team page with the invite form open. */
 export async function openInvite() {
   if (!st.roles.length) {
@@ -116,14 +128,26 @@ async function setRole(id, role, master_id) {
 
 document.addEventListener("click", async (e) => {
   if (e.target.closest('[data-act="teamAdd"]')) return addModal();
+  if (e.target.closest('[data-act="teamCopyLink"]')) {
+    const el = $("#tm_link");
+    el?.select();
+    try {
+      await navigator.clipboard.writeText(el.value);
+      toast(t("Link copied"));
+    } catch {
+      document.execCommand?.("copy");
+    }
+    return;
+  }
   if (e.target.closest('[data-act="teamSave"]')) {
     if (st.busy) return;
     const body = { full_name: $("#tm_n").value.trim(), email: $("#tm_e").value.trim(), role: $("#tm_r").value, master_id: $("#tm_m").value || null };
     st.busy = true;
     try {
-      await api.post("/team", body);
+      const out = await api.post("/team", body);
       closeModal();
-      toast(t("Invite sent"));
+      if (out.invite) inviteLinkModal(out, body.email);
+      else toast(t("Invite sent"));
       load();
     } catch (err) {
       $("#tm_err").innerHTML = `<div class="answer bad">${esc(err.message)}</div>`;

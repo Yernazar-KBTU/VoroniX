@@ -70,7 +70,23 @@ const providersBlock = () => `<div class="auth-or"><span>or</span></div>
 
 const pwField = (id, label, auto) => `<div class="auth-f"><label for="${id}">${label}</label><div class="auth-pw"><input id="${id}" type="password" autocomplete="${auto}" placeholder="${auto === "new-password" ? "At least 8 characters" : "Your password"}" ${auto === "new-password" ? 'minlength="8"' : ""} required></div></div>`;
 
+const ROLE_NAMES = { owner: "Owner", admin: "Administrator", staff: "Administrator", accountant: "Accountant", master: "Master" };
+
 const FORMS = {
+  /** A browser that is still signed in: show who, and let the person go in or switch account. */
+  session: (_cfg, me) => {
+    const name = (me.user.full_name || me.user.email || "").trim();
+    return `<div class="auth-card" id="authForm">
+  <h2>Welcome back</h2>
+  <p class="sub">You are already signed in on this device.</p>
+  <button type="button" class="auth-acct" data-continue>
+    <span class="auth-ava" aria-hidden="true">${esc(name.charAt(0).toUpperCase())}</span>
+    <span class="auth-who"><b>${esc(name)}</b><span>${esc(me.user.email)}</span><span>${esc(me.business?.name ?? "")}${me.user.role ? ` · <span>${ROLE_NAMES[me.user.role] ?? esc(me.user.role)}</span>` : ""}</span></span>
+  </button>
+  <button class="auth-go" type="button" data-continue>Continue</button>
+  <p class="auth-switch"><a href="#signin" data-other>Use another account</a></p>
+</div>`;
+  },
   login: (cfg) => `<form class="auth-card" id="authForm" data-mode="login" novalidate>
   <h2>Sign in</h2>
   <p class="sub">Welcome back. Sign in to your workspace.</p>
@@ -185,7 +201,7 @@ function fromHash() {
 
 const HASH = { login: "#signin", register: "#signup", forgot: "#forgot", phone: "#phone" };
 
-export function showAuth() {
+export function showAuth(session = null) {
   return new Promise((resolve) => {
     document.getElementById("app").hidden = true;
     const root = document.createElement("div");
@@ -220,7 +236,8 @@ export function showAuth() {
     };
 
     // Draw at once, then add what the server offers (Google, help address) when it answers.
-    draw(start.mode === "reset" ? "reset" : start.mode === "verifying" ? "verifying" : start.mode);
+    if (session) draw("session", session);
+    else draw(start.mode === "reset" ? "reset" : start.mode === "verifying" ? "verifying" : start.mode);
     if (start.error) showError(start.error);
     api
       .get("/auth/config")
@@ -267,6 +284,18 @@ export function showAuth() {
 
 
     root.addEventListener("click", (e) => {
+      if (session && e.target.closest("[data-continue]")) {
+        done(session);
+        return;
+      }
+      if (session && e.target.closest("[data-other]")) {
+        e.preventDefault();
+        session = null;
+        api.post("/auth/logout").catch(() => {});
+        try { localStorage.removeItem("vx-signed-in"); } catch { /* storage can be off */ }
+        switchTo("login");
+        return;
+      }
       const sw = e.target.closest("a[data-mode],[data-mode-btn]");
       if (sw) {
         e.preventDefault();
