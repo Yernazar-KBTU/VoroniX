@@ -3,6 +3,7 @@ import { dashboardOf, pagesOf, permissionsOf } from "../auth/rbac-policy.js";
 import { z } from "zod";
 import { config } from "../config.js";
 import * as auth from "../auth/auth.service.js";
+import { deleteAccount, deletionScope } from "../auth/account.js";
 import * as providers from "../auth/providers.js";
 import { reportAction, type ActionReport } from "../lib/voronixai-events.js";
 
@@ -98,6 +99,20 @@ authRouter.post("/auth/logout", async (req, res) => {
   await auth.logout(res, req);
   reportAction({ action: "auth.logout", status: 204, actor: who ? { email: who.user.email, name: who.user.full_name, role: who.user.role } : {}, business: who?.business.name ?? null });
   res.status(204).end();
+});
+
+/** What "Delete my account" would remove, for the confirmation dialog. */
+authRouter.get("/auth/account/deletion", async (req, res) => {
+  res.json(await deletionScope(req));
+});
+
+/** Deletes the signed-in account (and the business, for its last owner). The email typed again confirms it. */
+authRouter.delete("/auth/account", async (req, res) => {
+  const body = z.object({ confirm_email: z.string().trim().max(254) }).parse(req.body ?? {});
+  const who = (await auth.sessionFor(req).catch(() => null))?.found ?? null;
+  const out = await deleteAccount(req, res, body.confirm_email);
+  reportAction({ action: "auth.account_deleted", status: 200, actor: who ? { email: who.user.email, name: who.user.full_name, role: who.user.role } : {}, business: who?.business.name ?? null });
+  res.json(out);
 });
 
 authRouter.get("/auth/me", async (req, res) => {

@@ -66,7 +66,7 @@ type Found = NonNullable<Awaited<ReturnType<typeof repo.sessionOwner>>>;
 const tokensIn = (cookieHeader: string | undefined) =>
   (readCookie(cookieHeader, COOKIE) ?? "").split(SEP).filter(Boolean).slice(0, MAX_ACCOUNTS);
 
-function writeTokens(res: Response, tokens: string[], remember = true) {
+export function writeTokens(res: Response, tokens: string[], remember = true) {
   if (!tokens.length) {
     res.clearCookie(COOKIE, { path: "/" });
     return;

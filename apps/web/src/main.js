@@ -9,7 +9,7 @@ import { api, setTabAccount, subscribe } from "./api.js";
 import { showAuth } from "./auth.js";
 import { logoMark } from "./logo.js";
 import { aiBusy, loadAll, meta, reload } from "./store.js";
-import { firstPage, initChrome, render, renderTyping, scheduleRender, ui } from "./ui.js";
+import { closeModal, firstPage, initChrome, modal, render, renderTyping, scheduleRender, ui } from "./ui.js";
 import { PAGES } from "./pages/index.js";
 import { panelChanged } from "./pages/dash/common.js";
 import { $, esc, setBusinessPlace } from "./util.js";
@@ -78,6 +78,7 @@ function setAccount(me) {
         })
         .join("")}
       <button type="button" role="menuitem" class="acct-add" id="acctAdd">+ ${t("Add another account")}</button>
+      <button type="button" role="menuitem" class="acct-del" id="acctDel">${t("Delete my account")}</button>
     </div>`;
   const menu = $("#acctMenu");
   const toggle = (open) => {
@@ -109,6 +110,10 @@ function setAccount(me) {
     location.href = "/app#add";
     location.reload();
   });
+  $("#acctDel").addEventListener("click", () => {
+    toggle(false);
+    deleteAccountDialog(others.length > 0);
+  });
   $("#signOut").addEventListener("click", async () => {
     // Signs out only this account; the browser stays in the others.
     await api.post("/auth/logout").catch(() => {});
@@ -120,6 +125,57 @@ function setAccount(me) {
     remember(false);
     history.replaceState(null, "", "/app#signin");
     location.reload();
+  });
+}
+
+/** "Delete my account": says what goes (just this person, or the whole business), the email typed again confirms. */
+async function deleteAccountDialog(hasOthers) {
+  let info;
+  try {
+    info = await api.get("/auth/account/deletion");
+  } catch (e) {
+    alert(e.message);
+    return;
+  }
+  const whole = info.scope === "business";
+  modal(
+    "Delete my account",
+    `<div class="del-acct">
+      <p class="del-warn">${
+        whole
+          ? `${t("You are the last owner of")} <b>${esc(info.business)}</b>. ${t("The whole business will be deleted for good: clients, chats, visits, payments, services, staff, the AI knowledge base, integrations and every employee's access.")}`
+          : `${t("Only your access will be deleted")}: <b>${esc(info.business)}</b>. ${t("The business and its data stay.")}`
+      }</p>
+      <p class="muted small">${t("This cannot be undone.")}</p>
+      <label class="lbl" for="delEmail">${t("Type your email to confirm")}: <b>${esc(info.email)}</b></label>
+      <input class="inp" id="delEmail" type="email" autocomplete="off" spellcheck="false">
+      <div class="del-err" id="delErr" role="alert"></div>
+    </div>`,
+    `<button class="btn" data-close type="button">${t("Cancel")}</button><span class="grow"></span><button class="btn danger" id="delGo" type="button" disabled>${t(whole ? "Delete the business" : "Delete my account")}</button>`,
+  );
+  const input = $("#delEmail");
+  const go = $("#delGo");
+  input.addEventListener("input", () => {
+    go.disabled = input.value.trim().toLowerCase() !== info.email.toLowerCase();
+  });
+  go.addEventListener("click", async () => {
+    go.disabled = true;
+    go.textContent = t("Deleting…");
+    try {
+      await api.del("/auth/account", { confirm_email: input.value.trim() });
+      closeModal();
+      setTabAccount("");
+      if (hasOthers) {
+        location.href = "/app";
+        return;
+      }
+      remember(false);
+      location.href = "/";
+    } catch (e) {
+      $("#delErr").textContent = e.message;
+      go.disabled = false;
+      go.textContent = t(whole ? "Delete the business" : "Delete my account");
+    }
   });
 }
 

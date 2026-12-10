@@ -97,6 +97,13 @@ async function setTelegram(token: string | null): Promise<boolean> {
   return true;
 }
 
+/** Stops everything running for the current business (its Telegram bot, AI keys): the business is being deleted. */
+export async function forgetBusiness(): Promise<void> {
+  await setTelegram(null);
+  setBusinessKey(requireTenant().id, null);
+  setBusinessGeminiKey(requireTenant().id, null);
+}
+
 function setClaudeKey(key: string | null) {
   setBusinessKey(requireTenant().id, key);
 }
