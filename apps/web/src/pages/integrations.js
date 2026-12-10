@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { meta } from "../store.js";
+import { loadAll, meta } from "../store.js";
 import { render } from "../ui.js";
 import { $, GLYPH, esc, fmtAt, head, toast } from "../util.js";
 import { t } from "../i18n.js";
@@ -119,6 +119,8 @@ async function run(fn) {
   try {
     const v = await fn();
     st.list = st.list.map((p) => (p.id === v.id ? v : p));
+    // A Claude or Gemini key changes which AI engines Business setup offers (and Gemini becomes the engine): refresh at once.
+    if (v.id === "claude" || v.id === "gemini") await loadAll().catch(() => {});
     toast(v.status === "connected" ? `${v.name}: ${t("connected")}` : v.status === "off" ? `${v.name}: ${t("Not connected")}` : `${v.name}: ${t(v.status_detail)}`);
   } catch (e) {
     toast(e.message);
