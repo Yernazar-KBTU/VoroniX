@@ -29,12 +29,81 @@ async function sendBrevo(m: Mail): Promise<void> {
   if (!r.ok) throw new Error(`Brevo answered ${r.status}: ${(await r.text().catch(() => "")).slice(0, 200)}`);
 }
 
-/** Sends through Brevo's API when its key is set, otherwise SMTP, otherwise Resend, otherwise the dev outbox. */
+const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64");
+/** A header word in UTF-8 that any mail client reads (RFC 2047). */
+const word = (s: string) => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${b64(s)}?=`);
+const wrap = (s: string) => s.replace(/.{1,76}/g, "$&\r\n");
+
+/** The letter as a MIME message (plain text + HTML), the form the Gmail API takes. */
+export function mimeMessage(m: Mail, from: string): string {
+  const f = parseFrom(from);
+  const boundary = `vx_${Math.random().toString(36).slice(2)}`;
+  return [
+    `From: ${word(f.name)} <${f.email}>`,
+    `To: ${m.to}`,
+    `Subject: ${word(m.subject)}`,
+    "MIME-Version: 1.0",
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    "",
+    `--${boundary}`,
+    "Content-Type: text/plain; charset=UTF-8",
+    "Content-Transfer-Encoding: base64",
+    "",
+    wrap(b64(m.text)),
+    `--${boundary}`,
+    "Content-Type: text/html; charset=UTF-8",
+    "Content-Transfer-Encoding: base64",
+    "",
+    wrap(b64(m.html)),
+    `--${boundary}--`,
+    "",
+  ].join("\r\n");
+}
+
+let gmailToken: { value: string; until: number } | null = null;
+
+/** A short-lived access token from the long-lived refresh token, kept until a minute before it expires. */
+async function gmailAccessToken(): Promise<string> {
+  if (gmailToken && Date.now() < gmailToken.until) return gmailToken.value;
+  const r = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "refresh_token",
+      refresh_token: config.GMAIL_REFRESH_TOKEN!,
+      client_id: config.GMAIL_CLIENT_ID ?? config.GOOGLE_CLIENT_ID ?? "",
+      client_secret: config.GMAIL_CLIENT_SECRET ?? config.GOOGLE_CLIENT_SECRET ?? "",
+    }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  const j = (await r.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; error?: string; error_description?: string };
+  if (!r.ok || !j.access_token) throw new Error(`Google token refresh failed (${r.status}): ${j.error_description ?? j.error ?? "no access token"}`);
+  gmailToken = { value: j.access_token, until: Date.now() + Math.max(60, (j.expires_in ?? 3600) - 60) * 1000 };
+  return gmailToken.value;
+}
+
+/** Gmail API: sends from the Gmail account in MAIL_FROM over HTTPS. */
+async function sendGmail(m: Mail): Promise<void> {
+  const raw = Buffer.from(mimeMessage(m, config.MAIL_FROM), "utf8").toString("base64url");
+  const r = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+    method: "POST",
+    headers: { authorization: `Bearer ${await gmailAccessToken()}`, "content-type": "application/json" },
+    body: JSON.stringify({ raw }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!r.ok) {
+    if (r.status === 401) gmailToken = null;
+    throw new Error(`Gmail answered ${r.status}: ${(await r.text().catch(() => "")).slice(0, 200)}`);
+  }
+}
+
+/** Sends through Brevo or the Gmail API when set up (both HTTPS), otherwise SMTP, otherwise Resend, otherwise the dev outbox. */
 export const mailer = {
   async send(m: Mail): Promise<void> {
     // Accounts made by phone sign-in carry a reserved address that must never be mailed.
     if (/\.invalid$/i.test(m.to)) return;
     if (config.BREVO_API_KEY) return sendBrevo(m);
+    if (config.GMAIL_REFRESH_TOKEN) return sendGmail(m);
     if (config.SMTP_ENABLED) {
       const transport = nodemailer.createTransport({
         host: config.SMTP_HOST,

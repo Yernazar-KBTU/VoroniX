@@ -64,6 +64,11 @@ const Env = z.object({
   RESEND_API_KEY: z.string().optional(),
   // Brevo's HTTP API (https://api.brevo.com): works where outbound SMTP ports are blocked, as on Render's free plan.
   BREVO_API_KEY: z.string().optional(),
+  // Gmail API over HTTPS (also not blocked by Render): a refresh token with the gmail.send scope for the
+  // address in MAIL_FROM. The OAuth client defaults to the Google sign-in one (GOOGLE_CLIENT_ID/SECRET).
+  GMAIL_REFRESH_TOKEN: z.string().optional(),
+  GMAIL_CLIENT_ID: z.string().optional(),
+  GMAIL_CLIENT_SECRET: z.string().optional(),
   // SMTP or Resend is required in production for self-service account verification.
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().positive().default(587),
@@ -130,7 +135,7 @@ export const config = {
   APP_URL: parsed.data.APP_URL.replace(/\/+$/, ""),
   SMTP_ENABLED: !!(parsed.data.SMTP_HOST && parsed.data.SMTP_USER && parsed.data.SMTP_PASSWORD),
   /** Some real way to send email is set up: Brevo, SMTP or Resend. */
-  MAIL_ENABLED: !!(parsed.data.BREVO_API_KEY || (parsed.data.SMTP_HOST && parsed.data.SMTP_USER && parsed.data.SMTP_PASSWORD) || parsed.data.RESEND_API_KEY),
+  MAIL_ENABLED: !!(parsed.data.BREVO_API_KEY || parsed.data.GMAIL_REFRESH_TOKEN || (parsed.data.SMTP_HOST && parsed.data.SMTP_USER && parsed.data.SMTP_PASSWORD) || parsed.data.RESEND_API_KEY),
   // VoroniX AI keeps its memory in this database, served by this app at /ai-data.
   VORONIX_DATA_URL: parsed.data.VORONIX_DATA_URL ?? `http://127.0.0.1:${parsed.data.PORT}/ai-data`,
   VORONIX_DATA_PUBLIC_URL: parsed.data.VORONIX_DATA_PUBLIC_URL ?? `${parsed.data.APP_URL.replace(/\/+$/, "")}/ai-data`,
