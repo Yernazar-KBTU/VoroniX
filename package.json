@@ -21,13 +21,16 @@
     "test:integration": "npm run test:integration -w apps/api",
     "test:load": "node tests/load/run.mjs",
     "dev:ai": "npm run dev -w apps/voronix-ai",
-    "train": "npm run train -w apps/voronix-ai"
+    "train": "npm run train -w apps/voronix-ai",
+    "test:e2e": "playwright test",
+    "screenshots:dashboards": "SCREENSHOTS=1 playwright test tests/e2e/screenshots.spec.ts"
   },
   "engines": {
     "node": ">=20"
   },
   "license": "MIT",
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "autocannon": "^8.0.0"
   }
 }

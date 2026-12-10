@@ -22,7 +22,7 @@ import { organiseNotes } from "../ai/teach.js";
 import { checkVoronix } from "../ai/voronix-ai.js";
 import { dataKey } from "../ai/data-keys.js";
 import { requirePermission } from "../auth/rbac.js";
-import { can, ownRowsOnly, type Permission } from "../auth/rbac-policy.js";
+import { can, ownCardOnly, ownRowsOnly, type Permission } from "../auth/rbac-policy.js";
 
 export const insightsRouter = Router();
 
@@ -35,7 +35,7 @@ insightsRouter.get("/bootstrap", async (req, res) => {
   const user = req.user;
   const may = (...p: Permission[]) => !config.AUTH_REQUIRED || !user || p.some((x) => can(user.role, x));
   const none = async () => [];
-  const [settings, services, masters, master_services, clients, client_channels, allVisits, payments, conversations, knowledge] = await Promise.all([
+  const [fullSettings, services, allMasters, allMasterServices, clients, client_channels, allVisits, payments, conversations, knowledge] = await Promise.all([
     getSettings(pool),
     listServices(pool),
     listMasters(pool),
@@ -48,6 +48,12 @@ insightsRouter.get("/bootstrap", async (req, res) => {
     may("knowledge:read") ? listKnowledge(pool) : none(),
   ]);
   const appointments = may("appointments:read") ? allVisits : ownRowsOnly(user, allVisits);
+  // Without settings:read (a master) only the name and the labels the screens need.
+  const settings = may("settings:read")
+    ? fullSettings
+    : { name: fullSettings.name, type: fullSettings.type, city: fullSettings.city, staff_label: fullSettings.staff_label, service_label: fullSettings.service_label };
+  const masters = config.AUTH_REQUIRED ? ownCardOnly(user, allMasters, (m) => m.id) : allMasters;
+  const master_services = config.AUTH_REQUIRED ? ownCardOnly(user, allMasterServices, (m) => m.master_id) : allMasterServices;
   const t = requireTenant();
   res.json({
     settings, services, masters, master_services, clients, client_channels, appointments, payments, conversations, knowledge,

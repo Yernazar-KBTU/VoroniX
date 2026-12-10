@@ -42,6 +42,22 @@ export function withTenant<T>(t: Tenant, fn: () => T): T {
  * so tests can call services directly. In production it stays empty and
  * such code fails instead of touching the wrong business.
  */
+/**
+ * Who does the current work: the signed-in user's id, or "" for the AI,
+ * webhooks and background jobs. The pool writes it into each connection
+ * (app.actor), so the audit log triggers record who changed a row.
+ */
+const actors = new AsyncLocalStorage<string>();
+
+export function currentActor(): string {
+  return actors.getStore() ?? "";
+}
+
+/** Runs fn, and everything it starts, on behalf of one signed-in user. */
+export function withActor<T>(userId: string, fn: () => T): T {
+  return actors.run(userId, fn);
+}
+
 export function setFallbackTenant(t: Tenant | null): void {
   fallback = t;
 }

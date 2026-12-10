@@ -46,7 +46,16 @@ export async function loadAll() {
 /** Fetches the lists that changed. A list this role may not read stays empty, as in /bootstrap. */
 export async function reload(cols) {
   const read = (path) => api.get(path).catch((e) => (e.status === 403 ? [] : Promise.reject(e)));
-  await Promise.all(cols.filter((c) => ENDPOINT[c]).map(async (c) => put(c, await read(ENDPOINT[c]))));
+  await Promise.all(
+    cols
+      .filter((c) => ENDPOINT[c])
+      .map(async (c) => {
+        const rows = await read(ENDPOINT[c]);
+        // Without the right to the full settings (a master) keep the name and labels from the first load.
+        if (c === "settings" && Array.isArray(rows)) return;
+        put(c, rows);
+      }),
+  );
 }
 
 /** Runs an API call, shows a toast on success or with the server's reason on failure. */

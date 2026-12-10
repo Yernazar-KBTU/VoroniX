@@ -1,7 +1,7 @@
 import { api } from "../api.js";
 import { t } from "../i18n.js";
 import { vals } from "../store.js";
-import { closeModal, modal, render } from "../ui.js";
+import { closeModal, go, modal, render } from "../ui.js";
 import { $, esc, head, pill, toast } from "../util.js";
 
 // Admin panel: the people who sign in to this business and what each role may
@@ -64,6 +64,20 @@ export const team = {
     }
   },
 };
+
+/** "Invite staff" from the owner's panel: the team page with the invite form open. */
+export async function openInvite() {
+  if (!st.roles.length) {
+    try {
+      const r = await api.get("/team");
+      Object.assign(st, { list: r.members, me: r.me, roles: r.roles, loadedAt: Date.now() });
+    } catch (e) {
+      return toast(e.message);
+    }
+  }
+  go("team");
+  addModal();
+}
 
 function addModal() {
   modal(

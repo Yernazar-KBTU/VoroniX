@@ -5,7 +5,7 @@ import { pool, tx } from "../db/pool.js";
 import { badRequest, conflict, HttpError } from "../lib/errors.js";
 import { logger } from "../lib/logger.js";
 import { buttonMail, mailer } from "../lib/mailer.js";
-import { withTenant } from "../tenancy/context.js";
+import { withActor, withTenant } from "../tenancy/context.js";
 import { isKnownTimezone, openBusiness, tenantOf } from "../tenancy/tenants.js";
 import * as repo from "./auth.repo.js";
 import { DUMMY_HASH, hashPassword, verifyPassword } from "./password.js";
@@ -387,7 +387,7 @@ export const requireAuth: RequestHandler = async (req, res, next) => {
     }
     req.user = found.user;
     req.business = found.business;
-    withTenant(tenantOf(found.business), () => next());
+    withTenant(tenantOf(found.business), () => withActor(found.user.id, () => next()));
   } catch (err) {
     next(err);
   }

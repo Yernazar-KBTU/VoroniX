@@ -112,7 +112,7 @@ describe("webhooks and feeds per business", () => {
     await request(app).post(`/api/channels/${other.id}/whatsapp/inbound`).set("x-channel-secret", secret).send(msg).expect(201);
     await idle();
     expect(await count(other, "conversations")).toBe(1);
-    expect(await count(demo, "conversations")).toBe(4);
+    expect(await count(demo, "conversations")).toBe(5); // the demo has five chats
   });
 
   it("serves each calendar feed in its own time zone, and only with its own token", async () => {
@@ -144,6 +144,6 @@ describe("demo data", () => {
     await request(app).post("/api/admin/reset-demo").set("Cookie", cookie).expect(200);
     expect((await request(app).get("/api/auth/me").set("Cookie", cookie).expect(200)).body.business.name).toBe("Barberista");
     expect(await count(other, "clients")).toBe(30);
-    expect(await count(demo, "conversations")).toBe(4);
+    expect(await count(demo, "conversations")).toBe(5); // the demo has five chats
   });
 });

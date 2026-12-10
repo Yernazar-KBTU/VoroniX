@@ -3,12 +3,15 @@
 
 import "./styles.css";
 import "./theme-ocean.css";
+import "./dashboards.css";
 import "./modals.js";
 import { api, subscribe } from "./api.js";
 import { showAuth } from "./auth.js";
 import { logoMark } from "./logo.js";
 import { aiBusy, loadAll, meta, reload } from "./store.js";
-import { canSee, initChrome, render, renderTyping, scheduleRender, ui } from "./ui.js";
+import { firstPage, initChrome, render, renderTyping, scheduleRender, ui } from "./ui.js";
+import { PAGES } from "./pages/index.js";
+import { panelChanged } from "./pages/dash/common.js";
 import { $, esc, setBusinessPlace } from "./util.js";
 import { initLanguageControl, localize, t } from "./i18n.js";
 
@@ -122,6 +125,8 @@ async function boot() {
     return;
   }
   remember(true);
+  // Right after signing in the answer may lack the role's page list: ask once.
+  if (me?.user && !Array.isArray(me.user.pages)) me = await api.get("/auth/me").catch(() => me);
   setAccount(me);
   initChrome();
   try {
@@ -131,9 +136,13 @@ async function boot() {
     reveal();
     return;
   }
+  // A page from a link opens (or says "No access"); otherwise the role's start page.
   const h = location.hash.slice(1);
-  if (canSee(h)) ui.route = h;
-  else if (h) history.replaceState(null, "", location.pathname);
+  if (PAGES[h]) ui.route = h;
+  else {
+    if (h) history.replaceState(null, "", location.pathname);
+    ui.route = firstPage();
+  }
   render();
   reveal();
 
@@ -141,6 +150,7 @@ async function boot() {
     async (e) => {
       if (e.type === "changed") {
         await reload(e.resources);
+        panelChanged(); // the start panel asks the server for fresh numbers
         scheduleRender();
       } else if (e.type === "voronix") {
         meta.voronix = { state: e.state, error: e.error };
@@ -159,6 +169,7 @@ async function boot() {
       setStatus();
       if (reconnected) {
         await loadAll();
+        panelChanged();
         scheduleRender();
       }
     },

@@ -1,21 +1,17 @@
-// Dashboard: the day at a glance, and a getting-started card while a new
-// business is still setting up.
+// Dashboard: each role lands on its own start panel, built from numbers the
+// server counts (/api/dashboard/<role>). The owner also gets the
+// getting-started card while a new business is still setting up.
 
 import { api } from "../api.js";
-import { S, active, apptEnd, biz, cli, meta, mst, revenueOf, svc, vals } from "../store.js";
-import { render } from "../ui.js";
-import { addDays, businessCurrency, count, esc, head, money, msIcon, nowLocal, parseDT, pill, ymd } from "../util.js";
+import { biz, meta, vals } from "../store.js";
+import { closeModal, modal, render } from "../ui.js";
+import { businessCurrency, esc, head, nowLocal, toast } from "../util.js";
 import { formatDate, getLanguage, t } from "../i18n.js";
-
-const KI = {
-  today: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="m9 14.5 2 2 4-4"/>',
-  revenue: '<path d="M4 18V6M4 18h16"/><path d="m7.5 14 3.5-3.5 3 3L19 8.5"/>',
-  ai: '<path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l.9-4.4A8 8 0 1 1 20 12z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/>',
-  noshow: '<circle cx="12" cy="12" r="8.5"/><path d="m9 9 6 6M15 9l-6 6"/>',
-};
-const ki = (n) => `<span class="ki"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${KI[n]}</svg></span>`;
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+import { failed, panelData, skeleton } from "./dash/common.js";
+import { ownerPanel } from "./dash/owner.js";
+import { adminPanel } from "./dash/admin.js";
+import { masterPanel } from "./dash/master.js";
+import { openInvite } from "./team.js";
 
 /* ---------- getting started ---------- */
 
@@ -108,63 +104,88 @@ function greeting() {
   return first ? `${t(part)}, ${first}` : t(part);
 }
 
+/** Which panel this person gets: from the server's matrix (/auth/me), the owner's without sign-in. */
+const kind = () => meta.user?.dashboard ?? (meta.user?.role ? null : "owner");
+
+const SUB = { owner: "The whole business at a glance", admin: "Your day at the front desk", master: "Your clients and your day" };
+
 export const dashboard = {
   head() {
     const n = nowLocal();
     const date = formatDate(n, { weekday: "long", month: "long", day: true });
+    const k = kind();
     const businessName = esc(biz().name || t("your business"));
-    const subtitle = getLanguage() === "en" ? `${date} at ${businessName}` : `${date}, ${businessName}`;
-    return head(greeting(), subtitle, `<button class="btn create" data-act="newAppt">+ ${t("New booking")}</button>`);
+    const subtitle = `${date} · ${k === "master" ? t(SUB.master) : businessName}`;
+    return head(greeting(), subtitle);
   },
   body() {
-    const now = nowLocal();
-    const today = ymd(now);
-    const A = vals("appointments");
-    const tod = A.filter((a) => a.start_datetime.startsWith(today) && active(a)).sort((a, b) => (a.start_datetime < b.start_datetime ? -1 : 1));
-    const monthA = A.filter((a) => a.start_datetime.startsWith(today.slice(0, 7)));
-    const last30 = A.filter((a) => {
-      const d = parseDT(a.start_datetime);
-      return d < now && d > addDays(now, -30) && (a.status === "Completed" || a.status === "No-show");
-    });
-    const noShows = last30.filter((a) => a.status === "No-show").length;
-    const nsr = last30.length ? Math.round((100 * noShows) / last30.length) : 0;
-    const C = vals("conversations");
-    const aiOnly = C.filter((c) => !c.needs_human && (c.messages || []).some((m) => m.from === "ai")).length;
-    const stale = A.filter((a) => (a.status === "Booked" || a.status === "Confirmed") && apptEnd(a) < now).sort((a, b) => (a.start_datetime < b.start_datetime ? -1 : 1));
-    const human = C.filter((c) => c.needs_human);
-    const unpaid = vals("payments").filter((p) => p.status === "Pending");
-    const days = [...Array(14)].map((_, i) => {
-      const d = ymd(addDays(now, i - 13));
-      return { d, v: revenueOf(A.filter((a) => a.start_datetime.startsWith(d))) };
-    });
-    const mx = Math.max(1, ...days.map((x) => x.v));
-    const total14 = days.reduce((s, x) => s + x.v, 0);
-    const next = tod.find((a) => parseDT(a.start_datetime) > now);
-    return `<div class="grid" style="gap:16px">
-  ${gettingStarted()}
-  <div class="grid g4">
-    <div class="kpi b" data-testid="kpi-today">${ki("today")}<span class="k">Visits today</span><span class="v">${tod.length}</span><span class="s">${next ? "Next at " + next.start_datetime.slice(11) + " · " + esc(cli(next.client_id)?.display_name || "") : "No more visits today"}</span></div>
-    <div class="kpi g">${ki("revenue")}<span class="k">Revenue this month</span><span class="v">${money(revenueOf(monthA))}</span><span class="s">${count(monthA.filter((a) => a.status === "Completed").length, "completed visit")}</span></div>
-    <div class="kpi vi">${ki("ai")}<span class="k">Chats closed by AI</span><span class="v">${C.length ? Math.round((100 * aiOnly) / C.length) : 0}%</span><span class="s">${aiOnly} of ${C.length} without a human</span></div>
-    <div class="kpi r">${ki("noshow")}<span class="k">No-shows, 30 days</span><span class="v">${nsr}%</span><span class="s">${noShows} missed of ${count(last30.length, "visit")}</span></div>
-  </div>
-  <div class="grid g2">
-    <section class="panel"><div class="ph"><h3>${t("Today")} · ${formatDate(now, { weekday: "short" })} ${today}</h3><span class="grow"></span><button class="btn sm" data-go="calendar">Open calendar</button></div>
-      <div class="list">${
-        tod.length
-          ? tod.map((a) => `<div class="li click" data-appt="${a.id}" style="cursor:pointer"><span class="time">${a.start_datetime.slice(11)}</span><div class="grow"><div class="ell"><b>${esc(cli(a.client_id)?.display_name || a.client_id)}</b> · ${esc(svc(a.service_code)?.name || a.service_code)}</div><div class="muted small">${esc(mst(a.master_id)?.full_name || "")} · via ${esc(a.source || "")}</div></div>${pill(a.status)}</div>`).join("")
-          : `<div class="empty"><b>No visits today</b>Bookings the AI makes in chats appear here.</div>`
-      }</div></section>
-    <section class="panel"><div class="ph"><h3>Needs attention</h3></div><div class="list">
-      ${human.length ? `<div class="lgrp">Waiting for a person</div>` : ""}${human.map((c) => `<div class="li">${msIcon(c.messenger)}<div class="grow"><div class="ell"><b>${esc(c.contact)}</b></div><div class="muted small ell">${esc((c.messages || []).slice(-1)[0]?.text || "")}</div></div><button class="btn sm" data-openconv="${c.id}">Open</button></div>`).join("")}
-      ${unpaid.length ? `<div class="lgrp">Unpaid prepayments</div>` : ""}${unpaid.map((p) => { const a = S.appointments[p.appointment_id]; return `<div class="li"><div class="grow"><div class="ell"><b>${esc(a ? cli(a.client_id)?.display_name || "" : "")}</b></div><div class="muted small ell">${esc(a ? a.start_datetime : "")}</div></div><b class="nowrap">${money(p.amount_kzt)}</b></div>`; }).join("")}
-      ${stale.length ? `<div class="lgrp">Visits to close</div>` : ""}${stale.slice(0, 6).map((a) => `<div class="li"><div class="grow"><div class="ell"><b>${esc(cli(a.client_id)?.display_name || "")}</b> · ${esc(svc(a.service_code)?.name || "")}</div><div class="muted small ell">${a.start_datetime.slice(0, 10) === ymd(nowLocal()) ? "Today " + a.start_datetime.slice(11) : a.start_datetime} · ${esc(a.status)}</div></div><button class="btn sm" data-setst="${a.id}|Completed">Completed</button><button class="btn sm danger" data-setst="${a.id}|No-show">No-show</button></div>`).join("")}
-      ${!human.length && !unpaid.length && !stale.length ? `<div class="empty"><b>All clear</b>Chats waiting for a person, unpaid links and visits that were not closed show up here.</div>` : ""}
-    </div></section>
-  </div>
-  <section class="panel"><div class="ph"><h3>Revenue, last 14 days</h3><span class="grow"></span><span class="muted small">${money(total14)} from completed visits</span></div>
-    <div class="pad"><div class="bars">${days.map((x) => `<div style="height:${Math.round((100 * x.v) / mx)}%" title="${x.d}: ${money(x.v)}"></div>`).join("")}</div>
-    <div style="display:flex;justify-content:space-between;margin-top:6px" class="muted small"><span>${days[0].d}</span><span>best day ${money(mx === 1 && !total14 ? 0 : mx)}</span><span>${days[13].d}</span></div></div></section>
-  </div>`;
+    const k = kind();
+    if (!k) return "";
+    const st = panelData(k);
+    if (st.error) return failed(st.error);
+    if (!st.data) return skeleton(k === "master" ? ["hero", "two"] : k === "admin" ? ["wide", "two"] : ["kpis", "two", "two"]);
+    if (k === "owner") return ownerPanel(st.data, gettingStarted());
+    if (k === "admin") return adminPanel(st.data);
+    return masterPanel(st.data);
   },
 };
+
+/* ---------- quick actions that need more than a link ---------- */
+
+/** Owner: download the report of a period as CSV (opens in Excel). */
+function exportModal() {
+  const today = nowLocal();
+  const ymdOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const from = `${ymdOf(today).slice(0, 8)}01`;
+  modal(
+      t("Export report"),
+      `<div class="frow"><div class="f"><label for="ex_from">${t("From")}</label><input id="ex_from" type="date" value="${from}"></div><div class="f"><label for="ex_to">${t("To")}</label><input id="ex_to" type="date" value="${ymdOf(today)}"></div></div><p class="small muted" style="margin:0">${t("Every visit of the period with its status and price. Revenue counts completed visits only. The file opens in Excel.")}</p>`,
+      `<span style="flex:1"></span><button class="btn" data-close>${t("Cancel")}</button><button class="btn create" id="ex_go">${t("Download CSV")}</button>`,
+  );
+}
+
+async function download() {
+  const from = document.getElementById("ex_from")?.value;
+  const to = document.getElementById("ex_to")?.value;
+  if (!from || !to || from > to) return toast(t("Pick a period: the start must not be after the end."));
+  const btn = document.getElementById("ex_go");
+  btn.disabled = true;
+  try {
+    const res = await fetch(`/api/reports/export?from=${from}&to=${to}`);
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || `Request failed (${res.status})`);
+    const url = URL.createObjectURL(await res.blob());
+    const a = Object.assign(document.createElement("a"), { href: url, download: `voronix-report-${from}-${to}.csv` });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    closeModal();
+    toast(t("Report downloaded"));
+  } catch (e) {
+    toast(e.message === "Failed to fetch" ? t("No connection to the server") : e.message);
+    btn.disabled = false;
+  }
+}
+
+document.addEventListener("click", (e) => {
+  if (e.target.closest("[data-dashexport]")) return exportModal();
+  if (e.target.closest("#ex_go")) return download();
+  if (e.target.closest("[data-dashinvite]")) return openInvite();
+  if (e.target.closest("[data-dashsearch]")) {
+    const s = document.getElementById("gsearch");
+    s?.focus();
+    s?.scrollIntoView({ block: "center" });
+    return;
+  }
+  const arrived = e.target.closest("[data-dasharrived]");
+  if (arrived) {
+    arrived.disabled = true;
+    api
+      .post(`/master/visits/${arrived.dataset.dasharrived}/arrived`)
+      .then(() => toast(t("Marked: client arrived")))
+      .catch((err) => {
+        toast(err.message);
+        arrived.disabled = false;
+      });
+  }
+});

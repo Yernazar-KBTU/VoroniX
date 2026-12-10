@@ -45,27 +45,21 @@ const LABEL = Object.fromEntries(NAV.flatMap(([, items]) => items));
 const TAB = { business: "Setup", knowledge: "Knowledge base", team: "Team" };
 
 /**
- * Pages each role may open; owners (and sign-in-free setups) see all. The
- * server checks the same rules (apps/api/src/auth/rbac-policy.ts): this only
- * keeps the menu honest.
+ * Pages this person may open. The list comes from the server (/auth/me,
+ * built from the role x action matrix in apps/api/src/auth/rbac-policy.ts),
+ * so the menu and the server never disagree. Without sign-in (tests, the
+ * offline demo of an older snapshot) every page is open.
  */
-const OWNER_ONLY = ["integrations", "team", "business", "database"];
-const ROLE_PAGES = {
-  master: ["calendar"],
-  accountant: ["payments", "analytics"],
-};
 const roleAllows = (route) => {
-  const role = meta.user?.role;
-  if (!role || role === "owner") return true;
-  if (ROLE_PAGES[role]) return ROLE_PAGES[role].includes(route);
-  return !OWNER_ONLY.includes(route); // admin and the old staff role: the front desk
+  const pages = meta.user?.pages;
+  return Array.isArray(pages) ? pages.includes(route) : !meta.user?.role || meta.user.role === "owner";
 };
 
 /** The database page exists only where the server allows the SQL console (teaching setups). */
 export const canSee = (route) => Boolean(PAGES[route]) && (route !== "database" || Boolean(meta.features?.sql_console)) && roleAllows(route);
 
-/** Where to land when the asked page is not for this role. */
-const firstPage = () => NAV.flatMap(([, items]) => items.map(([k]) => k)).find(canSee) || "dashboard";
+/** Where to land: the start panel, or the first page this role may open. */
+export const firstPage = () => NAV.flatMap(([, items]) => items.map(([k]) => k)).find(canSee) || "dashboard";
 
 export function go(r) {
   if (location.hash !== "#" + r) location.hash = r;
@@ -114,13 +108,35 @@ export function scheduleRender() {
   });
 }
 
+/** A page that exists but is not for this role: a clear screen instead of a blank one or a silent jump. */
+function noAccess(route) {
+  return `<div class="noacc" role="alert" data-testid="no-access">
+    <span class="noacc-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></svg></span>
+    <h2>${t("No access")}</h2>
+    <p>${t("Your role cannot open this section")}: <b>${esc(t(LABEL[route] || route))}</b>.</p>
+    <p class="muted">${t("If you need it for your work, ask the owner of the business to change your role.")}</p>
+    <button class="btn create" type="button" data-go="${firstPage()}">${t("Go to my start page")}</button>
+  </div>`;
+}
+
+let lastRoute = null;
+
 export function render() {
-  if (!canSee(ui.route)) ui.route = firstPage();
+  if (!PAGES[ui.route]) ui.route = firstPage();
+  // Coming back to the start panel: fresh numbers (the last ones stay on screen meanwhile).
+  if (ui.route === "dashboard" && lastRoute !== null && lastRoute !== "dashboard") window.dispatchEvent(new Event("vx:panel-enter"));
+  lastRoute = ui.route;
   const b = biz();
   $("#bizName").textContent = b.name || meta.business?.name || "VoroniX";
   $("#bizMeta").textContent = [b.type, b.city].filter(Boolean).join(" · ") || t("Workspace");
   document.title = `${t(LABEL[ui.route] || "VoroniX")} · ${b.name || "VoroniX"}`;
   renderRail();
+  if (!canSee(ui.route)) {
+    $("#phead").innerHTML = "";
+    $("#view").innerHTML = noAccess(ui.route);
+    document.title = `${t("No access")} · ${b.name || "VoroniX"}`;
+    return;
+  }
   const view = $("#view");
   // Keep typed text, focus and chat scroll position across re-renders.
   const keep = {};
@@ -197,7 +213,8 @@ export function initChrome() {
   });
   window.addEventListener("hashchange", () => {
     const h = location.hash.slice(1);
-    if (canSee(h)) {
+    // A known page opens, or shows "No access" for this role; anything else is ignored.
+    if (PAGES[h]) {
       ui.route = h;
       render();
     }
