@@ -5,7 +5,7 @@ import "./styles.css";
 import "./theme-ocean.css";
 import "./dashboards.css";
 import "./modals.js";
-import { api, subscribe } from "./api.js";
+import { api, setTabAccount, subscribe } from "./api.js";
 import { showAuth } from "./auth.js";
 import { logoMark } from "./logo.js";
 import { aiBusy, loadAll, meta, reload } from "./store.js";
@@ -63,18 +63,78 @@ function setAccount(me) {
   setBusinessPlace(me.business?.timezone, me.business?.currency);
   $("#sideLogo").innerHTML = logoMark(34);
   const name = (me.user.full_name || me.user.email).trim();
-  $("#acct").innerHTML = `<span class="avatar" aria-hidden="true">${esc(name.charAt(0).toUpperCase())}</span><span class="who"><b>${esc(name)}</b><small>${esc(me.user.email)}</small></span><button class="out" type="button" id="signOut" title="${t("Sign out")}" aria-label="${t("Sign out")}">${SIGN_OUT}</button>`;
+  const others = (me.accounts ?? []).filter((a) => a.id !== me.user.id);
+  $("#acct").innerHTML = `<button class="acct-me" type="button" id="acctMe" aria-haspopup="menu" aria-expanded="false" title="${t("Switch account")}"><span class="avatar" aria-hidden="true">${esc(name.charAt(0).toUpperCase())}</span><span class="who"><b>${esc(name)}</b><small>${esc(me.user.email)}</small></span></button><button class="out" type="button" id="signOut" title="${t("Sign out")}" aria-label="${t("Sign out")}">${SIGN_OUT}</button>
+    <div class="acct-menu" id="acctMenu" role="menu" hidden>
+      <div class="acct-menu-h">${t("Accounts in this browser")}</div>
+      ${[me.user, ...others]
+        .map((a) => {
+          const n = (a.full_name || a.email).trim();
+          const cur = a.id === me.user.id;
+          return `<div class="acct-row${cur ? " cur" : ""}">
+            <button type="button" role="menuitem" class="acct-pick" data-as="${esc(a.id)}"${cur ? " disabled" : ""}><span class="avatar sm" aria-hidden="true">${esc(n.charAt(0).toUpperCase())}</span><span class="who"><b>${esc(n)}</b><small>${esc(a.email)} · ${t(ROLE_LABEL[a.role] ?? a.role)}</small></span>${cur ? `<span class="acct-tick" aria-label="${t("This tab")}">✓</span>` : ""}</button>
+            ${cur ? "" : `<a class="acct-tab" href="/app?as=${encodeURIComponent(a.id)}" target="_blank" rel="noopener" title="${t("Open in a new tab")}" aria-label="${t("Open in a new tab")}">↗</a>`}
+          </div>`;
+        })
+        .join("")}
+      <button type="button" role="menuitem" class="acct-add" id="acctAdd">+ ${t("Add another account")}</button>
+    </div>`;
+  const menu = $("#acctMenu");
+  const toggle = (open) => {
+    if (open) {
+      // Fixed, so the scrolling sidebar does not cut it off: opens upward from the account block.
+      const r = $("#acct").getBoundingClientRect();
+      menu.style.left = `${Math.max(8, r.left)}px`;
+      menu.style.bottom = `${Math.max(8, innerHeight - r.top + 8)}px`;
+    }
+    menu.hidden = !open;
+    $("#acctMe").setAttribute("aria-expanded", String(open));
+  };
+  $("#acctMe").addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggle(menu.hidden);
+  });
+  document.addEventListener("click", (e) => { if (!e.target.closest("#acct")) toggle(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") toggle(false); });
+  menu.addEventListener("click", (e) => {
+    const pick = e.target.closest(".acct-pick[data-as]");
+    if (pick && !pick.disabled) {
+      setTabAccount(pick.dataset.as);
+      location.href = "/app";
+    }
+  });
+  $("#acctAdd").addEventListener("click", () => {
+    // Sign in to one more account; the ones already signed in stay.
+    setTabAccount("");
+    location.href = "/app#add";
+    location.reload();
+  });
   $("#signOut").addEventListener("click", async () => {
+    // Signs out only this account; the browser stays in the others.
     await api.post("/auth/logout").catch(() => {});
+    setTabAccount("");
+    if (others.length) {
+      location.href = "/app";
+      return;
+    }
     remember(false);
     history.replaceState(null, "", "/app#signin");
     location.reload();
   });
 }
 
+const ROLE_LABEL = { owner: "Owner", admin: "Administrator", accountant: "Accountant", master: "Master", staff: "Administrator" };
+
 async function signedIn() {
+  // /app?as=<user id>: a tab opened from the account switcher works as that account.
+  const asked = new URLSearchParams(location.search).get("as");
+  if (asked) {
+    setTabAccount(asked);
+    history.replaceState(null, "", `/app${location.hash}`);
+  }
   // A password reset link always opens the reset form, even in a browser that is signed in.
-  if (location.hash.startsWith("#reset=") || location.hash.startsWith("#verify=")) return showAuth();
+  // #add: "Add another account" from the switcher opens the sign-in form though a session exists.
+  if (location.hash.startsWith("#reset=") || location.hash.startsWith("#verify=") || location.hash === "#add") return showAuth();
   // A browser that was not signed in last time gets the sign-in form at once,
   // while the server is still asked (a sleeping server can take a while).
   const wantsSignIn = location.hash === "#signin";
@@ -115,17 +175,17 @@ function remember(signed) {
 }
 
 /**
- * One browser has one session. If another tab signs in as someone else (for
- * example an invite link opened next to the owner's CRM) or signs out, this tab
- * would keep showing the old person's pages while the server answers for the
- * new one ("Your role is not allowed to do this"). So every tab follows the
- * account: it reloads when the signed-in person changes.
+ * A browser can be signed in to several accounts; each tab works as one of
+ * them (X-VX-Account). If this tab's account is signed out elsewhere, the
+ * server answers for another one, so the tab reloads instead of showing the
+ * old person's pages ("Your role is not allowed to do this").
  */
 function followAccount(id) {
   if (!id) return;
-  try { localStorage.setItem("vx-user", id); } catch { /* storage can be off */ }
+  // This tab keeps working as this account even when other tabs sign in to more accounts.
+  setTabAccount(id);
   addEventListener("storage", (e) => {
-    if ((e.key === "vx-user" && e.newValue && e.newValue !== id) || (e.key === "vx-signed-in" && !e.newValue)) location.reload();
+    if (e.key === "vx-signed-in" && !e.newValue) location.reload();
   });
   const check = async () => {
     const now = await api.get("/auth/me").catch((err) => (err.status === 401 ? { user: null } : undefined));

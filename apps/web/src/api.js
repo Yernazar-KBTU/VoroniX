@@ -1,12 +1,27 @@
 // Thin client for the CRM REST API. Every call returns parsed JSON or throws
 // an Error whose message is the server's human-readable explanation.
 
+/**
+ * The account this tab works as, when the browser is signed in to several
+ * (sessionStorage is per tab). The server answers for the newest one without it.
+ */
+export function tabAccount() {
+  try { return sessionStorage.getItem("vx-as") || ""; } catch { return ""; }
+}
+export function setTabAccount(id) {
+  try {
+    if (id) sessionStorage.setItem("vx-as", id);
+    else sessionStorage.removeItem("vx-as");
+  } catch { /* storage can be off */ }
+}
+
 async function request(method, path, body) {
   let res;
+  const as = tabAccount();
   try {
     res = await fetch(`/api${path}`, {
       method,
-      headers: body === undefined ? {} : { "Content-Type": "application/json" },
+      headers: { ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...(as ? { "X-VX-Account": as } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
@@ -41,7 +56,8 @@ export const api = {
 
 /** Server-Sent Events from /api/events, reconnecting automatically. */
 export function subscribe(onEvent, onState) {
-  const es = new EventSource("/api/events");
+  const as = tabAccount();
+  const es = new EventSource(as ? `/api/events?as=${encodeURIComponent(as)}` : "/api/events");
   es.onopen = () => onState?.(true);
   es.onerror = () => onState?.(false);
   es.onmessage = (m) => {

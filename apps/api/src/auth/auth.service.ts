@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { RequestHandler, Response } from "express";
+import type { Request, RequestHandler, Response } from "express";
 import { config } from "../config.js";
 import { pool, tx } from "../db/pool.js";
 import { badRequest, conflict, HttpError } from "../lib/errors.js";
@@ -51,17 +51,65 @@ const loginFailures = new Limiter(10);
 const resetRequests = new Limiter(5);
 const signupRequests = new Limiter(5);
 
-export async function startSession(res: Response, userId: string, remember: boolean, userAgent: string) {
-  const token = newToken();
-  const days = remember ? LONG_DAYS : SHORT_DAYS;
-  await repo.insertSession(pool, { token_hash: sha256(token), user_id: userId, days, user_agent: userAgent });
-  res.cookie(COOKIE, token, {
+/*
+ * Several accounts in one browser, like Google's account switcher: the session
+ * cookie holds up to MAX_ACCOUNTS session tokens joined with "~", newest first.
+ * Each tab says which of them it works as with the X-VX-Account header (the
+ * user id; ?as= for EventSource, which cannot send headers). Without it, or
+ * when that account is no longer signed in, the newest live session answers.
+ */
+const SEP = "~";
+const MAX_ACCOUNTS = 5;
+export const ACCOUNT_HEADER = "x-vx-account";
+type Found = NonNullable<Awaited<ReturnType<typeof repo.sessionOwner>>>;
+
+const tokensIn = (cookieHeader: string | undefined) =>
+  (readCookie(cookieHeader, COOKIE) ?? "").split(SEP).filter(Boolean).slice(0, MAX_ACCOUNTS);
+
+function writeTokens(res: Response, tokens: string[], remember = true) {
+  if (!tokens.length) {
+    res.clearCookie(COOKIE, { path: "/" });
+    return;
+  }
+  res.cookie(COOKIE, tokens.join(SEP), {
     httpOnly: true,
     sameSite: "lax",
     secure: config.NODE_ENV === "production",
     path: "/",
-    maxAge: remember ? days * 86_400_000 : undefined, // without "remember me" the cookie ends with the browser
+    maxAge: remember ? LONG_DAYS * 86_400_000 : undefined, // without "remember me" the cookie ends with the browser
   });
+}
+
+/** Every live session of this browser, newest first. */
+export async function sessionsOf(cookieHeader: string | undefined): Promise<{ token: string; found: Found }[]> {
+  const out: { token: string; found: Found }[] = [];
+  for (const token of tokensIn(cookieHeader)) {
+    const found = await currentSession(token);
+    if (found) out.push({ token, found });
+  }
+  return out;
+}
+
+/** The session this request works as: the account the tab asked for, else the newest one. */
+export async function sessionFor(req: Request): Promise<{ token: string; found: Found } | null> {
+  const asked = req.get(ACCOUNT_HEADER) || (typeof req.query?.as === "string" ? req.query.as : "");
+  let first: { token: string; found: Found } | null = null;
+  for (const token of tokensIn(req.headers.cookie)) {
+    const found = await currentSession(token);
+    if (!found) continue;
+    if (!asked || found.user.id === asked) return { token, found };
+    first ??= { token, found };
+  }
+  return first;
+}
+
+/** Signs this browser in as userId and keeps the other accounts it is signed in to. */
+export async function startSession(res: Response, userId: string, remember: boolean, userAgent: string) {
+  const token = newToken();
+  const days = remember ? LONG_DAYS : SHORT_DAYS;
+  await repo.insertSession(pool, { token_hash: sha256(token), user_id: userId, days, user_agent: userAgent });
+  const others = (await sessionsOf(res.req?.headers.cookie)).filter((s) => s.found.user.id !== userId).map((s) => s.token);
+  writeTokens(res, [token, ...others].slice(0, MAX_ACCOUNTS), remember);
 }
 
 export interface NewAccount {
@@ -169,9 +217,12 @@ export async function login(res: Response, input: { email: string; password: str
   return { user: safe, business: await repo.getBusiness(pool, user.business_id) };
 }
 
-export async function logout(res: Response, token: string | null) {
-  if (token) await repo.deleteSession(pool, sha256(token));
-  res.clearCookie(COOKIE, { path: "/" });
+/** Signs out one account (the one this tab works as); the other accounts of the browser stay. */
+export async function logout(res: Response, req: Request) {
+  const current = await sessionFor(req);
+  if (current) await repo.deleteSession(pool, sha256(current.token));
+  const rest = (await sessionsOf(req.headers.cookie)).map((s) => s.token).filter((t) => t !== current?.token);
+  writeTokens(res, rest);
 }
 
 export async function currentSession(token: string | null) {
@@ -385,7 +436,7 @@ export const requireAuth: RequestHandler = async (req, res, next) => {
   if (!req.path.startsWith("/api/") || PUBLIC.some((p) => p.test(req.path))) return next();
   if (!config.AUTH_REQUIRED) return next(); // test setup: the fallback business answers
   try {
-    const found = await currentSession(readCookie(req.headers.cookie, COOKIE));
+    const found = (await sessionFor(req))?.found;
     if (!found) {
       res.status(401).json({ error: "unauthorized", message: "Please sign in." });
       return;

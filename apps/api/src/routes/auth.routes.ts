@@ -40,7 +40,6 @@ const ForgotBody = z.object({ email });
 const ResetBody = z.object({ token: z.string().min(20).max(100), password, sign_in: z.boolean().optional() });
 const TokenBody = z.object({ token: z.string().min(20).max(100) });
 
-const token = (cookie: string | undefined) => auth.readCookie(cookie, auth.COOKIE);
 
 /** Runs a sign-in step and tells VoroniX.ai how it ended, for success and for failure. Never changes the result. */
 async function reported<T>(action: string, who: ActionReport["actor"], business: string | null, run: () => Promise<T>, after?: (out: T) => Partial<ActionReport>): Promise<T> {
@@ -95,21 +94,29 @@ authRouter.post("/auth/login", async (req, res) => {
 });
 
 authRouter.post("/auth/logout", async (req, res) => {
-  const who = await auth.currentSession(token(req.headers.cookie)).catch(() => null);
-  await auth.logout(res, token(req.headers.cookie));
+  const who = (await auth.sessionFor(req).catch(() => null))?.found ?? null;
+  await auth.logout(res, req);
   reportAction({ action: "auth.logout", status: 204, actor: who ? { email: who.user.email, name: who.user.full_name, role: who.user.role } : {}, business: who?.business.name ?? null });
   res.status(204).end();
 });
 
 authRouter.get("/auth/me", async (req, res) => {
-  const found = await auth.currentSession(token(req.headers.cookie));
+  const found = (await auth.sessionFor(req))?.found;
   if (!found) {
     res.status(401).json({ error: "unauthorized", message: "Please sign in." });
     return;
   }
+  // Every account this browser is signed in to, for the account switcher.
+  const accounts = (await auth.sessionsOf(req.headers.cookie)).map(({ found: f }) => ({
+    id: f.user.id,
+    email: f.user.email,
+    full_name: f.user.full_name,
+    role: f.user.role,
+    business: f.business?.name ?? null,
+  }));
   // What this role may do and open: the web app builds its menu from these, the server checks the same matrix.
   const role = found.user.role;
-  res.json({ ...found, user: { ...found.user, permissions: permissionsOf(role), pages: pagesOf(role), dashboard: dashboardOf(role) } });
+  res.json({ ...found, accounts, user: { ...found.user, permissions: permissionsOf(role), pages: pagesOf(role), dashboard: dashboardOf(role) } });
 });
 
 /** Always 202, whether or not the address has an account. */

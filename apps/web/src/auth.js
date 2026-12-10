@@ -4,7 +4,7 @@
 // { user, business } once the person is signed in.
 
 import "./auth.css";
-import { api } from "./api.js";
+import { api, setTabAccount } from "./api.js";
 import { logoMark } from "./logo.js";
 import { esc } from "./util.js";
 import { initLanguageControl, languageControl, localize, t } from "./i18n.js";
@@ -84,7 +84,7 @@ const FORMS = {
     <span class="auth-who"><b>${esc(name)}</b><span>${esc(me.user.email)}</span><span>${esc(me.business?.name ?? "")}${me.user.role ? ` · <span>${ROLE_NAMES[me.user.role] ?? esc(me.user.role)}</span>` : ""}</span></span>
   </button>
   <button class="auth-go" type="button" data-continue>Continue</button>
-  <p class="auth-switch"><a href="#signin" data-other>Use another account</a></p>
+  <p class="auth-switch"><a href="#signin" data-other>Add another account</a></p>
 </div>`;
   },
   login: (cfg) => `<form class="auth-card" id="authForm" data-mode="login" novalidate>
@@ -202,6 +202,7 @@ function fromHash() {
   if (h.startsWith("reset=")) return { mode: "reset", token: h.slice(6) };
   if (h.startsWith("verify=")) return { mode: "verifying", token: h.slice(7) };
   if (h === "signup") return { mode: "register" };
+  if (h === "add") return { mode: "login", adding: true };
   if (h === "forgot") return { mode: "forgot" };
   if (h === "phone") return { mode: "phone" };
   const err = /error=(\w+)/.exec(h)?.[1];
@@ -221,6 +222,8 @@ export function showAuth(session = null) {
 
     let cfg = { google: false, support_email: null };
     const start = fromHash();
+    // Signing in to an account (another one, or again): the newest session answers until the CRM opens.
+    if (!session) setTabAccount("");
     let token = start.token ?? null;
 
     const draw = (mode, extra) => {
@@ -247,6 +250,14 @@ export function showAuth(session = null) {
     // Draw at once, then add what the server offers (Google, help address) when it answers.
     if (session) draw("session", session);
     else draw(start.mode === "reset" ? "reset" : start.mode === "verifying" ? "verifying" : start.mode);
+    // Adding an account from the switcher: a way back to the account already open.
+    if (start.adding) {
+      const back = document.createElement("p");
+      back.className = "auth-switch";
+      back.innerHTML = `<a href="/app">${t("Back to the CRM")}</a>`;
+      root.querySelector("#authForm")?.append(back);
+      root.querySelector("#authForm h2").textContent = t("Add another account");
+    }
     if (start.error) showError(start.error);
     api
       .get("/auth/config")
@@ -303,8 +314,7 @@ export function showAuth(session = null) {
         e.preventDefault();
         const email = kept.email;
         kept = null;
-        api.post("/auth/logout").catch(() => {});
-        try { localStorage.removeItem("vx-signed-in"); } catch { /* storage can be off */ }
+        setTabAccount("");
         switchTo("login");
         const field = root.querySelector("#a_email");
         if (field) field.value = email;
@@ -317,9 +327,9 @@ export function showAuth(session = null) {
       }
       if (session && e.target.closest("[data-other]")) {
         e.preventDefault();
+        // Adds an account: the one shown here stays signed in and is in the switcher.
         session = null;
-        api.post("/auth/logout").catch(() => {});
-        try { localStorage.removeItem("vx-signed-in"); } catch { /* storage can be off */ }
+        setTabAccount("");
         switchTo("login");
         return;
       }

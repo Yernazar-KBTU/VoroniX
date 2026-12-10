@@ -73,6 +73,26 @@ describe("team and roles", () => {
     expect(team.body.members.find((m: { id: string }) => m.id === adminId).status).toBe("active");
   });
 
+  it("keeps several accounts signed in in one browser; each tab picks one, sign-out drops only that one", async () => {
+    // The owner's browser signs in as the administrator too: both stay signed in.
+    const both = cookieOf(await request(app).post("/api/auth/login").set("Cookie", owner).send({ email: "alex@northcut.test", password: "alex own pass 1" }).expect(200));
+    const me = await request(app).get("/api/auth/me").set("Cookie", both).expect(200);
+    expect(me.body.user.email).toBe("alex@northcut.test"); // the newest account answers by default
+    expect(me.body.accounts.map((a: { email: string }) => a.email)).toEqual(["alex@northcut.test", "dana@northcut.test"]);
+    // A tab that works as the owner keeps the owner's rights.
+    const asOwner = (r: request.Test) => r.set("Cookie", both).set("X-VX-Account", ownerId);
+    expect((await asOwner(request(app).get("/api/auth/me")).expect(200)).body.user.role).toBe("owner");
+    await asOwner(request(app).get("/api/team")).expect(200);
+    await request(app).get("/api/team").set("Cookie", both).expect(403);
+    await request(app).get(`/api/team?as=${ownerId}`).set("Cookie", both).expect(200);
+    // Signing the administrator out leaves the owner signed in.
+    const out = await request(app).post("/api/auth/logout").set("Cookie", both).expect(204);
+    const left = cookieOf(out);
+    const after = await request(app).get("/api/auth/me").set("Cookie", left).expect(200);
+    expect(after.body.user.role).toBe("owner");
+    expect(after.body.accounts).toHaveLength(1);
+  });
+
   it("lets the owner set an invitee's password in their own browser without losing the owner's session", async () => {
     const kai = await request(app).post("/api/team").set("Cookie", owner).send({ email: "kai@northcut.test", full_name: "Kai", role: "accountant" }).expect(201);
     const set = await request(app).post("/api/auth/reset").set("Cookie", owner).send({ token: inviteToken("kai@northcut.test"), password: "kai own pass 1", sign_in: false }).expect(200);
