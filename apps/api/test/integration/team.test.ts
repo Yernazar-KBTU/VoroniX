@@ -73,6 +73,17 @@ describe("team and roles", () => {
     expect(team.body.members.find((m: { id: string }) => m.id === adminId).status).toBe("active");
   });
 
+  it("lets the owner set an invitee's password in their own browser without losing the owner's session", async () => {
+    const kai = await request(app).post("/api/team").set("Cookie", owner).send({ email: "kai@northcut.test", full_name: "Kai", role: "accountant" }).expect(201);
+    const set = await request(app).post("/api/auth/reset").set("Cookie", owner).send({ token: inviteToken("kai@northcut.test"), password: "kai own pass 1", sign_in: false }).expect(200);
+    expect(set.body).toMatchObject({ email: "kai@northcut.test", signed_in: false });
+    expect(set.headers["set-cookie"]).toBeUndefined();
+    // The owner is still the owner in this browser, and the invitee can sign in elsewhere.
+    await request(app).get("/api/team").set("Cookie", owner).expect(200);
+    await request(app).post("/api/auth/login").send({ email: "kai@northcut.test", password: "kai own pass 1" }).expect(200);
+    await request(app).delete(`/api/team/${kai.body.id}`).set("Cookie", owner).expect(204);
+  });
+
   it("asks for a staff card when the role is master", async () => {
     const r = await request(app).patch(`/api/team/${adminId}`).set("Cookie", owner).send({ role: "master" }).expect(400);
     expect(r.body.error).toBe("master_required");

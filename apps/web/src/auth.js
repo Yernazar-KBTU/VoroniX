@@ -178,6 +178,15 @@ const FORMS = {
   <button class="auth-go" type="submit">Save and sign in</button>
 </form>`,
 
+  // The password was set from a browser that is signed in as someone else: that session stays.
+  reset_kept: (_cfg, k) => `<div class="auth-card" id="authForm">
+  <div class="auth-badge" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></div>
+  <h2>Password saved</h2>
+  <p class="sub"><b>${esc(k.email)}</b> <span>can now sign in with this password.</span> <span>This browser stays signed in as</span> <b>${esc(k.me.user.email)}</b>.</p>
+  <button class="auth-go" type="button" data-kept-back>Back to the CRM</button>
+  <p class="auth-switch"><a href="#signin" data-kept-switch>Sign in as this person instead</a></p>
+</div>`,
+
   expired: () => `<div class="auth-card" id="authForm">
   <div class="auth-badge" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
   <h2>This link has expired</h2>
@@ -283,7 +292,25 @@ export function showAuth(session = null) {
         });
 
 
+    let kept = null; // set after a password was saved without taking over this browser
     root.addEventListener("click", (e) => {
+      if (kept && e.target.closest("[data-kept-back]")) {
+        history.replaceState(null, "", "/app");
+        done(kept.me);
+        return;
+      }
+      if (kept && e.target.closest("[data-kept-switch]")) {
+        e.preventDefault();
+        const email = kept.email;
+        kept = null;
+        api.post("/auth/logout").catch(() => {});
+        try { localStorage.removeItem("vx-signed-in"); } catch { /* storage can be off */ }
+        switchTo("login");
+        const field = root.querySelector("#a_email");
+        if (field) field.value = email;
+        root.querySelector("#a_pw")?.focus();
+        return;
+      }
       if (session && e.target.closest("[data-continue]")) {
         done(session);
         return;
@@ -402,8 +429,16 @@ export function showAuth(session = null) {
           history.replaceState(null, "", "#signin");
           draw("sent", v("a_email"));
         } else {
-          await api.post("/auth/reset", { token, password: pw });
+          // Already signed in here (an owner opening the invite link to try it)? Keep that session.
+          const current = await api.get("/auth/me").catch(() => null);
+          const out = await api.post("/auth/reset", { token, password: pw, sign_in: !current?.user });
           token = null;
+          if (current?.user && out?.signed_in === false) {
+            kept = { email: out.email, me: current };
+            history.replaceState(null, "", "/app");
+            draw("reset_kept", kept);
+            return;
+          }
           done(await api.get("/auth/me"));
         }
       } catch (ex) {

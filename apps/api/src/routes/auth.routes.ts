@@ -35,7 +35,9 @@ const RegisterBody = z.object({
 });
 const LoginBody = z.object({ email, password: z.string().min(1).max(200), remember: z.boolean().default(true) });
 const ForgotBody = z.object({ email });
-const ResetBody = z.object({ token: z.string().min(20).max(100), password });
+// sign_in false: the browser is already signed in as someone else (an owner opening
+// an invite link to test it), so the password is set without taking over that session.
+const ResetBody = z.object({ token: z.string().min(20).max(100), password, sign_in: z.boolean().optional() });
 const TokenBody = z.object({ token: z.string().min(20).max(100) });
 
 const token = (cookie: string | undefined) => auth.readCookie(cookie, auth.COOKIE);
@@ -124,7 +126,7 @@ authRouter.post("/auth/reset/check", async (req, res) => {
 
 authRouter.post("/auth/reset", async (req, res) => {
   const body = ResetBody.parse(req.body);
-  res.json(await auth.resetPassword(res, body.token, body.password, req.get("user-agent") ?? ""));
+  res.json(await auth.resetPassword(res, body.token, body.password, req.get("user-agent") ?? "", body.sign_in !== false));
 });
 
 authRouter.get("/auth/google/start", (req, res) => {

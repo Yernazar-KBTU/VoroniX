@@ -211,15 +211,20 @@ export async function resetLinkIsLive(token: string): Promise<boolean> {
   return repo.resetIsLive(pool, sha256(token));
 }
 
-/** Sets the new password, signs out every other browser and signs this one in. */
-export async function resetPassword(res: Response, token: string, password: string, userAgent: string) {
+/**
+ * Sets the new password and signs out every other browser of that person.
+ * signIn: also sign this browser in as that person. False when the browser
+ * already belongs to someone else (the owner testing an invite link), so the
+ * owner's session is kept.
+ */
+export async function resetPassword(res: Response, token: string, password: string, userAgent: string, signIn = true) {
   const userId = await repo.useReset(pool, sha256(token));
   if (!userId) throw new HttpError(400, "This link has expired or was already used. Ask for a new one.", "reset_link_invalid");
   await repo.setPassword(pool, userId, await hashPassword(password));
   await repo.deleteUserSessions(pool, userId);
-  await startSession(res, userId, true, userAgent);
-  const r = await pool.query<{ business_id: string }>(`SELECT business_id FROM public.users WHERE user_id = $1`, [userId]);
-  return { business: await repo.getBusiness(pool, r.rows[0].business_id) };
+  if (signIn) await startSession(res, userId, true, userAgent);
+  const r = await pool.query<{ business_id: string; email: string }>(`SELECT business_id, email FROM public.users WHERE user_id = $1`, [userId]);
+  return { business: await repo.getBusiness(pool, r.rows[0].business_id), email: r.rows[0].email, signed_in: signIn };
 }
 
 /* ---------------------------------------------------------------------------

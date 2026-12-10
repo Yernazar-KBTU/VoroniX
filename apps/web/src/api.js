@@ -21,6 +21,7 @@ async function request(method, path, body) {
     location.reload();
     return new Promise(() => {});
   }
+  if (res.status === 403 && data.error === "forbidden") dispatchEvent(new Event("vx-forbidden"));
   if (!res.ok) {
     const err = new Error(data.message || `Request failed (${res.status})`);
     err.status = res.status;

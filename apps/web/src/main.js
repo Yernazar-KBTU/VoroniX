@@ -114,6 +114,27 @@ function remember(signed) {
   } catch { /* storage can be off */ }
 }
 
+/**
+ * One browser has one session. If another tab signs in as someone else (for
+ * example an invite link opened next to the owner's CRM) or signs out, this tab
+ * would keep showing the old person's pages while the server answers for the
+ * new one ("Your role is not allowed to do this"). So every tab follows the
+ * account: it reloads when the signed-in person changes.
+ */
+function followAccount(id) {
+  if (!id) return;
+  try { localStorage.setItem("vx-user", id); } catch { /* storage can be off */ }
+  addEventListener("storage", (e) => {
+    if ((e.key === "vx-user" && e.newValue && e.newValue !== id) || (e.key === "vx-signed-in" && !e.newValue)) location.reload();
+  });
+  const check = async () => {
+    const now = await api.get("/auth/me").catch((err) => (err.status === 401 ? { user: null } : undefined));
+    if (now !== undefined && now?.user?.id !== id) location.reload();
+  };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+  addEventListener("vx-forbidden", check);
+}
+
 let dropped = false;
 
 async function boot() {
@@ -131,6 +152,7 @@ async function boot() {
   // Right after signing in the answer may lack the role's page list: ask once.
   if (me?.user && !Array.isArray(me.user.pages)) me = await api.get("/auth/me").catch(() => me);
   setAccount(me);
+  followAccount(me.user?.id);
   initChrome();
   try {
     await loadAll();
