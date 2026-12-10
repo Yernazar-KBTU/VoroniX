@@ -19,7 +19,9 @@ type Payload =
   | { type: "ai"; conversation_id: string; status: string | null }
   | { type: "voronix"; state: "off" | "ok" | "down"; error: string | null }
   | { type: "message"; conversation_id: string; from: string; text: string; messenger: string; external_user_id: string }
-  | { type: "domain"; name: "appointment.created" | "payment.paid"; data: Record<string, unknown> };
+  | { type: "domain"; name: "appointment.created" | "payment.paid"; data: Record<string, unknown> }
+  // A person's role changed or their access was removed: their open CRM page reloads.
+  | { type: "account"; user_id: string };
 
 /** An event, stamped with the business it happened in. Listeners must only act on their own business's events. */
 export type BusEvent = Payload & { tenant?: string };

@@ -7,7 +7,6 @@ import { pool } from "../db/pool.js";
 import { HttpError } from "../lib/errors.js";
 import { logger } from "../lib/logger.js";
 import { forgetBusiness } from "../integrations/manager.js";
-import { stopSimulation } from "../services/simulation.service.js";
 import { schemaFor, withTenant } from "../tenancy/context.js";
 import { tenantOf } from "../tenancy/tenants.js";
 import { normEmail, sessionFor, sessionsOf, writeTokens } from "./auth.service.js";
@@ -36,7 +35,6 @@ export async function deleteAccount(req: Request, res: Response, confirmEmail: s
 
   if (wholeBusiness) {
     await withTenant(tenant, async () => {
-      stopSimulation();
       await forgetBusiness().catch((err) => logger.warn({ err, business: tenant.id }, "could not stop integrations of a deleted business"));
     });
     const c = await pool.connect();

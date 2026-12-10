@@ -51,7 +51,7 @@ export const team = {
     if (!st.list) return `<div class="empty"><b>${t("Loading…")}</b></div>`;
     const counts = Object.fromEntries(st.roles.map((r) => [r, st.list.filter((m) => m.role === r).length]));
     return `<div class="grid teamwrap">
-  <section class="panel tw"><div class="ph"><h3>${st.list.length} ${t("people")}</h3><span class="grow"></span><span class="muted small">${t("Changing a role signs the person out, so the new rights apply at once.")}</span></div>
+  <section class="panel tw"><div class="ph"><h3>${st.list.length} ${t("people")}</h3><span class="grow"></span><span class="muted small">${t("A new role applies at once: the person stays signed in and their page updates.")}</span></div>
    <table class="t"><thead><tr><th>${t("Person")}</th><th>${t("Role")}</th><th>${t("Staff card")}</th><th>${t("Status")}</th><th>${t("Last sign-in")}</th><th></th></tr></thead><tbody>${st.list.map(row).join("")}</tbody></table></section>
   <section class="panel"><div class="ph"><h3>${t("What each role can do")}</h3></div><div class="pad rolelist">${st.roles
     .map((r) => `<div class="roleinfo"><div><b>${roleName(r)}</b> <span class="muted small">· ${counts[r] || 0}</span></div><div class="small muted">${t(ROLE_INFO[r][1])}</div></div>`)

@@ -8,6 +8,7 @@ import { pool, tx } from "../db/pool.js";
 import { HttpError, notFound } from "../lib/errors.js";
 import { logger } from "../lib/logger.js";
 import { buttonMail, mailer } from "../lib/mailer.js";
+import { bus } from "../realtime/bus.js";
 import { hashPassword } from "./password.js";
 import type { Role } from "./rbac-policy.js";
 
@@ -129,8 +130,9 @@ export async function changeRole(businessId: string, actorId: string, id: string
   const before = await memberOf(businessId, id);
   const masterId = await checkMasterLink(input.role, input.master_id);
   await pool.query(`UPDATE public.users SET role = $3, master_id = $4 WHERE business_id = $1 AND user_id = $2`, [businessId, id, input.role, masterId]);
-  // New rights start with the next sign-in: close the person's open sessions.
-  await pool.query(`DELETE FROM public.sessions WHERE user_id = $1`, [id]);
+  // The person stays signed in: every request reads the role afresh, and their open
+  // CRM page reloads with the new menu when it hears this event.
+  bus.publish({ type: "account", user_id: id });
   const after = await memberOf(businessId, id);
   await audit("UPDATE", id, { role: before.role, master_id: before.master_id }, { role: after.role, master_id: after.master_id }, actorId);
   return after;
@@ -140,5 +142,6 @@ export async function removeMember(businessId: string, actorId: string, id: stri
   if (id === actorId) throw new HttpError(400, "You cannot remove yourself.", "own_account");
   const before = await memberOf(businessId, id);
   await pool.query(`DELETE FROM public.users WHERE business_id = $1 AND user_id = $2`, [businessId, id]);
+  bus.publish({ type: "account", user_id: id });
   await audit("DELETE", id, { email: before.email, full_name: before.full_name, role: before.role }, null, actorId);
 }

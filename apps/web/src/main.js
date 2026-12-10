@@ -12,7 +12,7 @@ import { aiBusy, loadAll, meta, reload } from "./store.js";
 import { closeModal, firstPage, initChrome, modal, render, renderTyping, scheduleRender, ui } from "./ui.js";
 import { PAGES } from "./pages/index.js";
 import { panelChanged } from "./pages/dash/common.js";
-import { $, esc, setBusinessPlace } from "./util.js";
+import { $, esc, setBusinessPlace, toast } from "./util.js";
 import { initLanguageControl, localize, t } from "./i18n.js";
 
 const SIGN_OUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg>';
@@ -236,7 +236,7 @@ function remember(signed) {
  * server answers for another one, so the tab reloads instead of showing the
  * old person's pages ("Your role is not allowed to do this").
  */
-function followAccount(id) {
+function followAccount(id, role) {
   if (!id) return;
   // This tab keeps working as this account even when other tabs sign in to more accounts.
   setTabAccount(id);
@@ -245,7 +245,7 @@ function followAccount(id) {
   });
   const check = async () => {
     const now = await api.get("/auth/me").catch((err) => (err.status === 401 ? { user: null } : undefined));
-    if (now !== undefined && now?.user?.id !== id) location.reload();
+    if (now !== undefined && (now?.user?.id !== id || now?.user?.role !== role)) location.reload();
   };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
   addEventListener("vx-forbidden", check);
@@ -268,7 +268,7 @@ async function boot() {
   // Right after signing in the answer may lack the role's page list: ask once.
   if (me?.user && !Array.isArray(me.user.pages)) me = await api.get("/auth/me").catch(() => me);
   setAccount(me);
-  followAccount(me.user?.id);
+  followAccount(me.user?.id, me.user?.role);
   initChrome();
   try {
     await loadAll();
@@ -293,6 +293,10 @@ async function boot() {
         await reload(e.resources);
         panelChanged(); // the start panel asks the server for fresh numbers
         scheduleRender();
+      } else if (e.type === "account" && e.user_id === meta.user?.id) {
+        // The owner changed this person's role (or removed their access): reload with the new menu, still signed in.
+        toast(t("Your role was changed. Updating the page…"));
+        setTimeout(() => location.reload(), 1200);
       } else if (e.type === "voronix") {
         meta.voronix = { state: e.state, error: e.error };
         setStatus();

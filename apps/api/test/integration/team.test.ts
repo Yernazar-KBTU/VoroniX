@@ -111,13 +111,14 @@ describe("team and roles", () => {
     expect(bad.body.error).toBe("master_not_found");
   });
 
-  it("changes a role, signs the person out and writes it to the audit log", async () => {
+  it("changes a role without signing the person out, the new rights apply at once, and writes it to the audit log", async () => {
     const login = await request(app).post("/api/auth/login").send({ email: "alex@northcut.test", password: "alex own pass 1" }).expect(200);
-    const before = cookieOf(login);
+    const again = cookieOf(login);
+    await request(app).get("/api/clients").set("Cookie", again).expect(200); // still an administrator
     const r = await request(app).patch(`/api/team/${adminId}`).set("Cookie", owner).send({ role: "accountant" }).expect(200);
     expect(r.body.role).toBe("accountant");
-    await request(app).get("/api/payments").set("Cookie", before).expect(401);
-    const again = cookieOf(await request(app).post("/api/auth/login").send({ email: "alex@northcut.test", password: "alex own pass 1" }).expect(200));
+    await request(app).get("/api/payments").set("Cookie", again).expect(200); // the same session, now with the accountant's rights
+    await request(app).get("/api/clients").set("Cookie", again).expect(403);
     expect((await request(app).get("/api/auth/me").set("Cookie", again).expect(200)).body.user.role).toBe("accountant");
     await request(app).get("/api/integrations").set("Cookie", again).expect(403);
     // An accountant cannot change prices or staff, and the search shows no client cards.
