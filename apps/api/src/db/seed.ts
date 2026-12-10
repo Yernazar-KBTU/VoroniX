@@ -4,7 +4,7 @@ import type pg from "pg";
 import { addDays, dt, pad, toMin, wallClock, ymd } from "../lib/time.js";
 import { migrate } from "./migrate.js";
 import { pool, tx } from "./pool.js";
-import { withTenant, type Tenant } from "../tenancy/context.js";
+import { withActor, withTenant, type Tenant } from "../tenancy/context.js";
 import { openBusiness } from "../tenancy/tenants.js";
 import { readFileSync } from "node:fs";
 
@@ -130,6 +130,32 @@ export async function seedDemo(db: pg.Pool = pool, today = wallClock()): Promise
     }
   }
 
+  // Start panels: the demo master (MS-01) always has a day to show, with a
+  // regular client next in line, and the administrator has a late visit to close.
+  const nowMin = today.getHours() * 60 + today.getMinutes();
+  const fixed = (dayOffset: number, minute: number, master: string, code: string, client: string, status: string, source: string) => {
+    const m = masters.find((x) => x[0] === master)!;
+    const day = addDays(day0, dayOffset);
+    if (!m[5].includes(day.getDay())) return null;
+    const dur = duration[code];
+    for (let t = Math.ceil(minute / 30) * 30, k = 0; k < 6; t += 30, k++) {
+      if (t < toMin(m[3]) || t + dur > toMin(m[4])) continue;
+      if (!reserve(day, master, t, dur)) continue;
+      const a: Appt = { id: `AP-${++apSeq}`, client, master, service: code, start: `${ymd(day)} ${pad(Math.floor(t / 60))}:${pad(t % 60)}`, status, source, created: dt(addDays(day, -4)) };
+      appts.push(a);
+      if (status === "Completed") pay({ appt: a.id, amount: price[code], kind: "full", method: "Card", status: "Paid", created: a.start, paid: a.start });
+      return a;
+    }
+    return null;
+  };
+  fixed(-35, 12 * 60, "MS-01", "HC-01", "CL-0003", "Completed", "WhatsApp");
+  fixed(-14, 12 * 60, "MS-01", "CB-05", "CL-0003", "Completed", "WhatsApp");
+  fixed(0, nowMin - 150, "MS-01", "HC-01", "CL-0011", "Completed", "Telegram");
+  fixed(0, nowMin + 20, "MS-01", "HC-01", "CL-0003", "Confirmed", "WhatsApp");
+  fixed(0, nowMin + 120, "MS-01", "BD-04", "CL-0008", "Booked", "Instagram");
+  fixed(0, nowMin + 210, "MS-01", "CB-05", "CL-0012", "Booked", "Admin");
+  fixed(0, nowMin - 75, "MS-02", "HC-02", "CL-0014", "Booked", "Telegram");
+
   // TIMESTAMPTZ values are real instants, not wall-clock readings.
   const realNow = Date.now();
   const ago = (min: number) => new Date(realNow - min * 60_000).toISOString();
@@ -169,6 +195,12 @@ export async function seedDemo(db: pg.Pool = pool, today = wallClock()): Promise
       id: "CV-0004", messenger: "Instagram", ext: "in_9120", contact: "aidos.fit", client: null, appt: null, stage: "New", ai: true, human: false,
       msgs: [["client", "здарова, можно сегодня вечером бороду оформить? и сколько это", 3]],
     },
+    {
+      id: "CV-0005", messenger: "Telegram", ext: "te_seed_9450", contact: "Дина Р.", client: null, appt: null, stage: "In dialog", ai: false, human: false,
+      msgs: [
+        ["client", "Здравствуйте! У меня запись на завтра, можно перенести на вечер?", 9],
+      ],
+    },
   ] as const;
 
   const kb: [string, string, string][] = DEMO.knowledge.map((k) => [k.title, k.category, k.content]);
@@ -204,10 +236,20 @@ export async function seedDemo(db: pg.Pool = pool, today = wallClock()): Promise
       );
       await insertMany(c, "messages (conversation_id, sender, body, created_at, payment_id)", cv.msgs.map((m) => [cv.id, m[0], m[1], ago(m[2] as number), (m as readonly unknown[])[3] ?? null]));
     }
+    // The AI's own log for the demo chats: what it answered, booked and handed over.
+    const run = (conv: string, outcome: string, ms: number, tools: string[], min: number) => [conv, "offline-rules", ms, JSON.stringify(tools.map((name) => ({ name }))), outcome, ago(min)];
+    await insertMany(c, "ai_runs (conversation_id, engine, latency_ms, tool_calls, outcome, created_at)", [
+      run("CV-0001", "replied", 1400, ["find_free_slots"], 199),
+      run("CV-0001", "replied", 1900, ["find_free_slots"], 194),
+      run("CV-0001", "replied", 2300, ["create_appointment", "create_payment_link"], 189),
+      run("CV-0001", "replied", 900, [], 181),
+      run("CV-0002", "handoff", 1100, ["handoff_to_human"], 59),
+      run("CV-0003", "replied", 1300, ["find_free_slots"], 21),
+    ]);
     await insertMany(c, "knowledge_entries (title, category, content, updated_at)", kb.map((k, i) => [...k, ago(60 * 24 * (6 - i))]));
     // Keep generated ids ahead of the seeded ones.
     await c.query(`SELECT setval('clients_seq', 30), setval('client_channels_seq', (SELECT COUNT(*) FROM client_channels)),
-      setval('masters_seq', 4), setval('appointments_seq', $1), setval('payments_seq', $2), setval('conversations_seq', 4)`, [apSeq, pmSeq]);
+      setval('masters_seq', 4), setval('appointments_seq', $1), setval('payments_seq', $2), setval('conversations_seq', 5)`, [apSeq, pmSeq]);
   }, db);
 
   const counts: Record<string, number> = {};
@@ -264,6 +306,16 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     const { findTenant } = await import("../tenancy/tenants.js");
     const tenant = (await findTenant(businessId))!;
     const counts = await withTenant(tenant, () => seedDemo(pool));
+    // A few real actions under the demo staff, so the owner's audit log shows who did what.
+    const staff = new Map((await pool.query<{ role: string; user_id: string }>(`SELECT role, user_id FROM public.users WHERE business_id = $1`, [businessId])).rows.map((r) => [r.role, r.user_id]));
+    const later = (days: number) =>
+      `SELECT appointment_id FROM appointments WHERE status = 'Booked' AND start_at > localtimestamp + interval '${days} days' ORDER BY start_at LIMIT 1`;
+    await withTenant(tenant, () =>
+      withActor(staff.get("admin") ?? "", async () => {
+        await pool.query(`UPDATE appointments SET status = 'Confirmed' WHERE appointment_id = (${later(1)})`);
+        await pool.query(`UPDATE appointments SET status = 'Cancelled' WHERE appointment_id = (${later(3)})`);
+      }),
+    );
     console.log("demo data loaded:", counts);
     console.log(`sign in as ${email} / ${password} (owner); admin@, accountant@ and master@voronix.dev use the same password`);
   })()

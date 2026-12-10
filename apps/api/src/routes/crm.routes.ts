@@ -5,7 +5,7 @@ import { can, ownRowsOnly, type Permission } from "../auth/rbac-policy.js";
 import { config } from "../config.js";
 import { pool } from "../db/pool.js";
 import { readIdempotencyKey } from "../lib/idempotency.js";
-import { notFound } from "../lib/errors.js";
+import { conflict, notFound } from "../lib/errors.js";
 import { bus } from "../realtime/bus.js";
 import * as appts from "../repositories/appointments.repo.js";
 import * as clients from "../repositories/clients.repo.js";
@@ -57,6 +57,17 @@ crmRouter.patch("/clients/:id", requirePermission("clients:write"), async (req, 
   if (!c) throw notFound("Client");
   bus.changed("clients");
   res.json(c);
+});
+
+/** Removes a client card (owner only). The audit log trigger records who did it. A client with visits keeps the card. */
+crmRouter.delete("/clients/:id", requirePermission("clients:delete"), async (req, res) => {
+  const id = z.string().regex(/^CL-\d+$/, "not a client id").parse(req.params.id);
+  const visits = await pool.query(`SELECT 1 FROM appointments WHERE client_id = $1 LIMIT 1`, [id]);
+  if (visits.rowCount) throw conflict("This client has visits in the history, so the card cannot be deleted.", "client_has_visits");
+  const { rowCount } = await pool.query(`DELETE FROM clients WHERE client_id = $1`, [id]);
+  if (!rowCount) throw notFound("Client");
+  bus.changed("clients", "client_channels", "conversations");
+  res.status(204).end();
 });
 
 /* appointments */

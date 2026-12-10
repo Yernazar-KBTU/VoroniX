@@ -12,3 +12,4 @@ scripts/node-stub.js
 
 # IDE settings
 .idea/
+reports/e2e/

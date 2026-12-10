@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { requirePermission } from "../auth/rbac.js";
+import { ownCardOnly } from "../auth/rbac-policy.js";
 import { pool, tx } from "../db/pool.js";
 import { notFound } from "../lib/errors.js";
 import { bus } from "../realtime/bus.js";
@@ -13,7 +14,7 @@ import { renameBusiness } from "../tenancy/tenants.js";
 
 export const catalogRouter = Router();
 
-catalogRouter.get("/settings", async (_req, res) => {
+catalogRouter.get("/settings", requirePermission("settings:read"), async (_req, res) => {
   res.json(await getSettings(pool));
 });
 
@@ -45,12 +46,13 @@ catalogRouter.put("/services/:code", requirePermission("catalog:write"), async (
   res.status(existed ? 200 : 201).json(saved);
 });
 
-catalogRouter.get("/masters", async (_req, res) => {
-  res.json(await catalog.listMasters(pool));
+/** Staff cards: all of them for the front desk, only his own for a master (team:read decides). */
+catalogRouter.get("/masters", async (req, res) => {
+  res.json(ownCardOnly(req.user, await catalog.listMasters(pool), (m) => m.id));
 });
 
-catalogRouter.get("/master-services", async (_req, res) => {
-  res.json(await catalog.listMasterServices(pool));
+catalogRouter.get("/master-services", async (req, res) => {
+  res.json(ownCardOnly(req.user, await catalog.listMasterServices(pool), (m) => m.master_id));
 });
 
 catalogRouter.post("/masters", requirePermission("catalog:write"), async (req, res) => {

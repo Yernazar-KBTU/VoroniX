@@ -1,6 +1,6 @@
 import pg from "pg";
 import { config } from "../config.js";
-import { currentTenant } from "../tenancy/context.js";
+import { currentActor, currentTenant } from "../tenancy/context.js";
 
 // TIMESTAMP (without time zone) holds local business time. Keep it as the
 // "YYYY-MM-DD HH:MM" string the rest of the app uses instead of a Date that
@@ -22,9 +22,10 @@ const scopeOf = new WeakMap<pg.PoolClient, string>();
  * its own schema first, then public. Without a business only public is
  * visible, so CRM queries fail instead of reading the wrong data.
  */
-function wantedScope(): { path: string; tz: string } {
+function wantedScope(): { path: string; tz: string; actor: string } {
   const t = currentTenant();
-  return t ? { path: `"${t.schema}", public`, tz: t.timezone } : { path: "public", tz: "UTC" };
+  const actor = currentActor();
+  return t ? { path: `"${t.schema}", public`, tz: t.timezone, actor } : { path: "public", tz: "UTC", actor };
 }
 
 type ConnectCallback = (err: Error | undefined, client: pg.PoolClient | undefined, done: (release?: unknown) => void) => void;
@@ -39,11 +40,11 @@ class ScopedPool extends pg.Pool {
   connect(callback: ConnectCallback): void;
   connect(callback?: ConnectCallback): Promise<pg.PoolClient> | void {
     const want = wantedScope(); // read now, while we are still in the caller's context
-    const key = `${want.path}|${want.tz}`;
+    const key = `${want.path}|${want.tz}|${want.actor}`;
     const ready = (super.connect() as Promise<pg.PoolClient>).then(async (client) => {
       if (scopeOf.get(client) === key) return client;
       try {
-        await client.query("SELECT set_config('search_path', $1, false), set_config('timezone', $2, false)", [want.path, want.tz]);
+        await client.query("SELECT set_config('search_path', $1, false), set_config('timezone', $2, false), set_config('app.actor', $3, false)", [want.path, want.tz, want.actor]);
       } catch (err) {
         client.release(err as Error);
         throw err;

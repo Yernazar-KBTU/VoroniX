@@ -124,6 +124,10 @@
       me.user.email = s.email;
     }
     if (s.settings && s.settings.name) me.business.name = s.settings.name;
+    // The demo person is the owner: every page and the owner's start panel.
+    me.user.pages = ["dashboard", "inbox", "pipeline", "calendar", "clients", "services", "staff", "payments", "knowledge", "analytics", "database", "integrations", "team", "business"];
+    me.user.dashboard = "owner";
+    me.user.permissions = ["clients:delete"];
     return me;
   }
 
@@ -324,6 +328,97 @@
     return { q: q, clients: clients, services: services, visits: visits };
   }
 
+
+  /* The owner's start panel from the saved snapshot, with the same rules as /api/dashboard/owner. */
+  function ownerDashboard(b) {
+    var now = new Date();
+    var p2 = function (n) { return (n < 10 ? "0" : "") + n; };
+    var ymdOf = function (d) { return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); };
+    var stamp = function (d) { return ymdOf(d) + " " + p2(d.getHours()) + ":" + p2(d.getMinutes()); };
+    var plus = function (d, n) { var x = new Date(d); x.setDate(x.getDate() + n); return x; };
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var monday = plus(today, -((today.getDay() + 6) % 7));
+    var month = new Date(today.getFullYear(), today.getMonth(), 1);
+    var prevMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+    var price = {}, sname = {};
+    b.services.forEach(function (x) { price[x.id] = x.price_kzt; sname[x.id] = x.name; });
+    var A = b.appointments;
+    var inRange = function (v, s, e) { return v >= stamp(s) && v < stamp(e); };
+    function kpi(s, e, ps, pe) {
+      function part(s, e) {
+        var done = A.filter(function (a) { return a.status === "Completed" && inRange(a.start_datetime, s, e); });
+        return {
+          revenue: done.reduce(function (t, a) { return t + (price[a.service_code] || 0); }, 0),
+          completed: done.length,
+          no_shows: A.filter(function (a) { return a.status === "No-show" && inRange(a.start_datetime, s, e); }).length,
+          bookings: A.filter(function (a) { return inRange(a.created_at || "", s, e); }).length,
+          new_clients: b.clients.filter(function (c) { return inRange(c.created_at || "", s, e); }).length,
+        };
+      }
+      var c = part(s, e), p = part(ps, pe);
+      return { revenue: c.revenue, prev_revenue: p.revenue, bookings: c.bookings, prev_bookings: p.bookings, new_clients: c.new_clients, prev_new_clients: p.new_clients, completed: c.completed, prev_completed: p.completed, no_shows: c.no_shows, prev_no_shows: p.no_shows };
+    }
+    var span = now - month;
+    var kpis = {
+      today: kpi(today, now, plus(today, -1), new Date(now - 864e5)),
+      week: kpi(monday, now, plus(monday, -7), new Date(now - 7 * 864e5)),
+      month: kpi(month, now, prevMonth, new Date(Math.min(+month, +prevMonth + span))),
+    };
+    var revenue = [];
+    for (var i = 29; i >= 0; i--) {
+      var d = ymdOf(plus(today, -i));
+      var done = A.filter(function (a) { return a.status === "Completed" && a.start_datetime.slice(0, 10) === d; });
+      revenue.push({ day: d, revenue: done.reduce(function (t, a) { return t + (price[a.service_code] || 0); }, 0), visits: done.length });
+    }
+    var mins = function (t) { return +t.slice(0, 2) * 60 + +t.slice(3, 5); };
+    var weekEnd = plus(monday, 7);
+    var active = b.masters.filter(function (m) { return m.is_active !== false; });
+    var utilization = active.map(function (m) {
+      var cap = 0;
+      for (var k = 0; k < 7; k++) if (m.days.indexOf(plus(monday, k).getDay()) >= 0) cap += mins(m.work_end) - mins(m.work_start);
+      var booked = A.filter(function (a) { return a.master_id === m.id && a.status !== "Cancelled" && inRange(a.start_datetime, monday, weekEnd); })
+        .reduce(function (t, a) { return t + mins(a.end_datetime.slice(11)) - mins(a.start_datetime.slice(11)); }, 0);
+      return { id: m.id, full_name: m.full_name, capacity_min: cap, booked_min: booked, pct: cap ? Math.min(100, Math.round((100 * booked) / cap)) : 0 };
+    }).sort(function (x, y) { return y.pct - x.pct; });
+    var from30 = ymdOf(plus(today, -29));
+    var top = {};
+    A.forEach(function (a) {
+      if (a.status !== "Completed" || a.start_datetime.slice(0, 10) < from30 || a.start_datetime > stamp(now)) return;
+      top[a.service_code] = top[a.service_code] || { id: a.service_code, name: sname[a.service_code], visits: 0, revenue: 0 };
+      top[a.service_code].visits++;
+      top[a.service_code].revenue += price[a.service_code] || 0;
+    });
+    var C = b.conversations;
+    var todayStr = ymdOf(today);
+    var working = active.filter(function (m) { return m.days.indexOf(today.getDay()) >= 0; }).map(function (m) {
+      var mine = A.filter(function (a) { return a.master_id === m.id && a.start_datetime.slice(0, 10) === todayStr; });
+      var next = mine.filter(function (a) { return (a.status === "Booked" || a.status === "Confirmed") && a.start_datetime >= stamp(now); })[0];
+      return { id: m.id, full_name: m.full_name, specialization: m.specialization, work_start: m.work_start, work_end: m.work_end, visits: mine.filter(function (a) { return a.status !== "Cancelled"; }).length, next_at: next ? next.start_datetime.slice(11) : null };
+    });
+    var rating = active.map(function (m) {
+      var done = A.filter(function (a) { return a.master_id === m.id && a.status === "Completed" && inRange(a.start_datetime, month, now); });
+      return { id: m.id, full_name: m.full_name, visits: done.length, revenue: done.reduce(function (t, a) { return t + (price[a.service_code] || 0); }, 0) };
+    }).sort(function (x, y) { return y.revenue - x.revenue; });
+    return {
+      timezone: b.business.timezone,
+      currency: b.business.currency,
+      clock: { today: todayStr, now: stamp(now), dow: today.getDay() },
+      kpis: kpis,
+      revenue_30d: revenue,
+      utilization: utilization,
+      top_services: Object.keys(top).map(function (k) { return top[k]; }).sort(function (x, y) { return y.revenue - x.revenue; }).slice(0, 5),
+      ai: {
+        closed_by_ai: C.filter(function (c) { return !c.needs_human && c.messages.some(function (m) { return m.from === "ai"; }) && !c.messages.some(function (m) { return m.from === "admin"; }); }).length,
+        chats: C.length,
+        booked_by_ai: A.filter(function (a) { return a.source !== "Admin" && (a.created_at || "") >= ymdOf(plus(today, -30)); }).length,
+        handed_to_human: C.filter(function (c) { return c.needs_human; }).length,
+      },
+      working_today: working,
+      rating: rating,
+      audit: [],
+    };
+  }
+
   var NOT_SAVED = "This is a demo, so changes are not saved. The full version runs on a server.";
 
   function route(data, method, path, query, body) {
@@ -364,6 +459,8 @@
       if (path === "/team") return reply(200, { me: meFor(data, s).user.id, roles: ["owner", "admin", "accountant", "master"], members: copy(teamOf(data, s)) });
       if (path === "/auth/me") return reply(200, meFor(data, s));
       if (path === "/bootstrap") return reply(200, bootstrapFor(data, s));
+      if (path === "/dashboard/owner") return reply(200, ownerDashboard(bootstrapFor(data, s)));
+      if (path === "/reports/export") return reply(403, { error: "demo", message: "The report file is made by the server. It works in the full version." });
       if (path === "/integrations") return reply(200, copy(data[s.kind].integrations));
       if (path === "/analytics/ai") return reply(200, copy(data[s.kind].ai));
       if (path === "/analytics/no-shows") return reply(200, noShows(data, s, query.get("month")));

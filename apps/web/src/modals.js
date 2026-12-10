@@ -4,7 +4,8 @@
 
 import { api } from "./api.js";
 import { openImport } from "./import/dialog.js";
-import { S, act, active, apptEnd, biz, mastersFor, mst, reload, revenueOf, servicesOf, svc, vals } from "./store.js";
+import { S, act, active, apptEnd, biz, mastersFor, meta, mst, reload, revenueOf, servicesOf, svc, vals } from "./store.js";
+import { t } from "./i18n.js";
 import { closeModal, go, modal, render, ui } from "./ui.js";
 import { $, DOW, businessCurrency, dt, esc, money, msIcon, nowLocal, opt, parseDT, pill, toast } from "./util.js";
 
@@ -64,7 +65,7 @@ function clientModal(id) {
    <div class="f"><label for="cl_no">Notes (the AI sees them)</label><textarea id="cl_no">${esc(c.notes)}</textarea></div><div id="cl_err"></div>
    ${id ? `<div><b>Messengers</b><div class="small">${vals("client_channels").filter((x) => x.client_id === id).map((x) => `${msIcon(x.messenger)} <span class="code">${esc(x.external_user_id)}</span>`).join(" &nbsp; ") || "none"}</div></div>
    <div class="tw"><table class="t"><thead><tr><th>Date</th><th>Service</th><th>Master</th><th>Status</th></tr></thead><tbody>${A.slice(0, 20).map((a) => `<tr class="click" data-appt="${a.id}"><td>${a.start_datetime}</td><td>${esc(svc(a.service_code)?.name)}</td><td>${esc(mst(a.master_id)?.full_name)}</td><td>${pill(a.status)}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">No visits yet</td></tr>'}</tbody></table></div><div class="muted small">Spent ${money(revenueOf(A))} · ${A.filter((a) => a.status === "No-show").length} no-shows</div>` : ""}`,
-    `${id ? `<button class="btn" data-bookfor="${id}">Book a visit</button>` : ""}<span style="flex:1"></span><button class="btn" data-close>Close</button><button class="btn create" data-saveclient="${id || ""}">Save</button>`,
+    `${id && mayDeleteClients() ? `<button class="btn danger" data-delclient="${id}">${t("Delete client")}</button>` : ""}${id ? `<button class="btn" data-bookfor="${id}">Book a visit</button>` : ""}<span style="flex:1"></span><button class="btn" data-close>Close</button><button class="btn create" data-saveclient="${id || ""}">Save</button>`,
     true,
   );
 }
@@ -204,6 +205,18 @@ async function resetDemo() {
   }
 }
 
+/** Deleting a client card is the owner's right (clients:delete on the server). */
+const mayDeleteClients = () => !meta.user?.role || (meta.user.permissions || []).includes("clients:delete");
+
+function deleteClientModal(id) {
+  const c = S.clients[id];
+  modal(
+    t("Delete client"),
+    `<p style="margin:0"><b>${esc(c?.display_name || id)}</b> ${t("will be removed with their messenger links. This is written to the audit log and cannot be undone.")}</p><div id="dc_err"></div>`,
+    `<span style="flex:1"></span><button class="btn" data-close>${t("Cancel")}</button><button class="btn danger" data-confirmdelclient="${id}">${t("Delete client")}</button>`,
+  );
+}
+
 /* ---------- one click router for the whole app ---------- */
 
 const ACTIONS = {
@@ -269,6 +282,16 @@ const ACTIONS = {
     render();
   },
   createconv: createConv,
+  delclient: (id) => deleteClientModal(id),
+  async confirmdelclient(id) {
+    try {
+      await api.del(`/clients/${id}`);
+      closeModal();
+      toast(t("Client deleted"));
+    } catch (e) {
+      banner($("#dc_err"), e.message);
+    }
+  },
   confirmreset: resetDemo,
 };
 const SELECTOR = Object.keys(ACTIONS).map((k) => `[data-${k}]`).join(",");

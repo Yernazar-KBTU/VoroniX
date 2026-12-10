@@ -1,4 +1,5 @@
 import express, { Router } from "express";
+import { dashboardOf, pagesOf, permissionsOf } from "../auth/rbac-policy.js";
 import { z } from "zod";
 import { config } from "../config.js";
 import * as auth from "../auth/auth.service.js";
@@ -104,7 +105,9 @@ authRouter.get("/auth/me", async (req, res) => {
     res.status(401).json({ error: "unauthorized", message: "Please sign in." });
     return;
   }
-  res.json(found);
+  // What this role may do and open: the web app builds its menu from these, the server checks the same matrix.
+  const role = found.user.role;
+  res.json({ ...found, user: { ...found.user, permissions: permissionsOf(role), pages: pagesOf(role), dashboard: dashboardOf(role) } });
 });
 
 /** Always 202, whether or not the address has an account. */
