@@ -12,11 +12,29 @@ export interface Mail {
 /** Mail that was not sent because no provider is configured. Tests read it; it is capped so it cannot grow forever. */
 export const outbox: Mail[] = [];
 
-/** Sends through SMTP when configured, otherwise Resend, otherwise the dev outbox. */
+/** "VoroniX <hello@site.kz>" or "hello@site.kz" -> name and address. */
+export function parseFrom(from: string): { name: string; email: string } {
+  const m = /^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/.exec(from);
+  return m ? { name: m[1].trim() || "VoroniX", email: m[2].trim() } : { name: "VoroniX", email: from.trim() };
+}
+
+/** Brevo's transactional email API: plain HTTPS, so it works where SMTP ports are blocked. */
+async function sendBrevo(m: Mail): Promise<void> {
+  const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
+    headers: { "api-key": config.BREVO_API_KEY!, "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ sender: parseFrom(config.MAIL_FROM), to: [{ email: m.to }], subject: m.subject, htmlContent: m.html, textContent: m.text }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!r.ok) throw new Error(`Brevo answered ${r.status}: ${(await r.text().catch(() => "")).slice(0, 200)}`);
+}
+
+/** Sends through Brevo's API when its key is set, otherwise SMTP, otherwise Resend, otherwise the dev outbox. */
 export const mailer = {
   async send(m: Mail): Promise<void> {
     // Accounts made by phone sign-in carry a reserved address that must never be mailed.
     if (/\.invalid$/i.test(m.to)) return;
+    if (config.BREVO_API_KEY) return sendBrevo(m);
     if (config.SMTP_ENABLED) {
       const transport = nodemailer.createTransport({
         host: config.SMTP_HOST,

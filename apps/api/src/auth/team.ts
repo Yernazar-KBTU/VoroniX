@@ -119,8 +119,8 @@ export async function addMember(
       error = (err as Error).message;
       logger.error({ err }, "team invite email failed");
     });
-  // Without SMTP or Resend the mailer only keeps the letter in the dev outbox.
-  const emailed = !error && (config.SMTP_ENABLED || Boolean(config.RESEND_API_KEY));
+  // Without Brevo, SMTP or Resend the mailer only keeps the letter in the dev outbox.
+  const emailed = !error && config.MAIL_ENABLED;
   return { ...member, invite: { emailed, link, error } };
 }
 

@@ -62,6 +62,8 @@ const Env = z.object({
   APP_URL: z.string().url().default("http://localhost:3000"),
   // Email (password reset links). Without a key, mails are only logged.
   RESEND_API_KEY: z.string().optional(),
+  // Brevo's HTTP API (https://api.brevo.com): works where outbound SMTP ports are blocked, as on Render's free plan.
+  BREVO_API_KEY: z.string().optional(),
   // SMTP or Resend is required in production for self-service account verification.
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().positive().default(587),
@@ -127,6 +129,8 @@ export const config = {
   SQL_CONSOLE: (parsed.data.SQL_CONSOLE ?? (parsed.data.NODE_ENV === "production" ? "off" : "on")) === "on",
   APP_URL: parsed.data.APP_URL.replace(/\/+$/, ""),
   SMTP_ENABLED: !!(parsed.data.SMTP_HOST && parsed.data.SMTP_USER && parsed.data.SMTP_PASSWORD),
+  /** Some real way to send email is set up: Brevo, SMTP or Resend. */
+  MAIL_ENABLED: !!(parsed.data.BREVO_API_KEY || (parsed.data.SMTP_HOST && parsed.data.SMTP_USER && parsed.data.SMTP_PASSWORD) || parsed.data.RESEND_API_KEY),
   // VoroniX AI keeps its memory in this database, served by this app at /ai-data.
   VORONIX_DATA_URL: parsed.data.VORONIX_DATA_URL ?? `http://127.0.0.1:${parsed.data.PORT}/ai-data`,
   VORONIX_DATA_PUBLIC_URL: parsed.data.VORONIX_DATA_PUBLIC_URL ?? `${parsed.data.APP_URL.replace(/\/+$/, "")}/ai-data`,
